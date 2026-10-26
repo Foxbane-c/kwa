@@ -34,7 +34,7 @@ function monter(on: On, opts: { cwd: string; fichier: boolean | string; couts: n
   const store = new Map<string, unknown>()
   let i = 0
   const contenu = typeof opts.fichier === 'string' ? opts.fichier : ETAT
-  on('fs.read', (_, e) => (opts.fichier && /pilotage\.json$/.test(e.path) ? { value: contenu } : { deny: 'absent' }))
+  on('fs.read', (_, e) => (opts.fichier && e.path.replace(/\\/g, '/').endsWith('programmeInformatique/vault/Pilotage/pilotage.json') ? { value: contenu } : { deny: 'absent' }))
   on('command.register', () => ({ value: { command: 'pilotage' } }))
   on('ui.open', () => { opts.onOpen?.(); return { value: { isPlaced: true } } })
   on('ui.panes', () => ({ value: [] }))
@@ -51,6 +51,7 @@ function monter(on: On, opts: { cwd: string; fichier: boolean | string; couts: n
     return { value: { startedAt: pris(opts.debuts ?? [MAINTENANT]), context: {} as never, rateLimits: [], cost: { usd: pris(opts.couts) } } }
   })
   on('session.start', () => ({ cwd: opts.cwd }))
+  on('session.cwd', () => ({ value: opts.cwd }))
   on('turn.complete', () => ({ text: '' }))
   return store
 }
@@ -123,6 +124,18 @@ test('sans pilotage.json, le panneau ne s’ouvre pas et /pilotage l’explique'
   expect(ouvert).toBe(false)
   const r = await $.command.run({ command: 'pilotage', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
   expect(r.text).toContain('Pas de vault/Pilotage/pilotage.json')
+})
+
+test('une session démarrée en attente puis déplacée à la racine ouvre le panneau à sa fin de tour', async ($, on) => {
+  let ouvert = false
+  const opts = { cwd: 'C:/Users/USER/.claude/spares/spare-x', fichier: true, couts: [0, 1], onOpen: () => { ouvert = true } }
+  const store = monter(on, opts)
+  await demarrer($)
+  expect(ouvert).toBe(false)
+  opts.cwd = 'C:/Users/USER/programmeInformatique'
+  await finTour($)
+  expect(ouvert).toBe(true)
+  expect(store.get('conso:2026-10-26')).toEqual({ '': 1 })
 })
 
 test('un pilotage.json invalide est dit dans le panneau', async ($, on) => {

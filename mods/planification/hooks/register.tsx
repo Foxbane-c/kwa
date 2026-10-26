@@ -30,7 +30,6 @@ const SECTIONS: { id: Section; titre: string }[] = [
 ]
 
 let poll: Timer | null = null
-let dossier = 'hors'
 // Par surface, l'instant de la première apparition : l'anneau et les barres ne s'animent qu'une fois
 const vus = new Map<string, number>()
 const INTRO_MS = 1500
@@ -57,6 +56,7 @@ async function relever($: EngineInterface) {
   if (delta <= 0) return
   const semaine = lundi(await $.clock.now())
   const c = await lireConso($, semaine)
+  const dossier = dossierDe(await $.session.cwd())
   const next = { ...c, [dossier]: (c[dossier] ?? 0) + delta }
   await $.store.set(cle(semaine), next)
   if (await read($, vue)) await update($, conso, () => ({ semaine, parDossier: next }))
@@ -72,7 +72,7 @@ async function purger($: EngineInterface) {
 async function relire($: EngineInterface): Promise<boolean> {
   let texte: string
   try {
-    texte = await $.fs.read(CHEMIN)
+    texte = await $.fs.read(`${await $.session.cwd()}/${CHEMIN}`)
   } catch {
     return false
   }
@@ -106,7 +106,6 @@ const jj = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
-    dossier = dossierDe(r.cwd)
     // une session neuve part de zéro ; une session reprise (lancée il y a plus d'une minute) attend sa première fin
     // de tour pour poser sa base, afin de ne pas recompter son passé. Un rechargement à chaud garde la base posée.
     const u = await $.session.usage()
@@ -125,7 +124,14 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId === undefined) await relever($)
+    if (e.agentId === undefined) {
+      await relever($)
+      // L'app de bureau démarre une session dans un dossier d'attente puis la déplace : le pilotage n'est trouvé qu'ensuite
+      if (!poll && !(await read($, isHidden)) && (await relire($))) {
+        await ouvrir($)
+        poll = $.clock.every(RELEVE_MS, () => void relire($))
+      }
+    }
     return r
   })
 
