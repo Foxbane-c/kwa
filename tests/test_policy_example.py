@@ -23,6 +23,7 @@ class Bash(unittest.TestCase):
                     "curl -X POST https://api/reprise/prod-reset -H 'x-token: t'",
                     "PROD_RESET_TOKEN=abc curl https://api/reprise/prod-reset",
                     "git push origin main -f", "git push --force origin feat/x",
+                    "git push --force-with-lease origin feat/x", "git push origin +main:main",
                     "docker push registry.example.org/myapp-prod/api:abc",
                     "curl -X DELETE https://app.example.org/api/users/1"]:
             with self.subTest(cmd=cmd):
