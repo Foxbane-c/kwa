@@ -13,7 +13,8 @@ ici. Il connaît le métier de développeur, pas ce dépôt. Tout ce dont il a b
 
 ```
 UN PLAN NE CONTIENT NI « TODO », NI « À DÉFINIR », NI « SIMILAIRE À LA TÂCHE N ».
-CHAQUE ÉTAPE MONTRE LE CODE OU LA COMMANDE EXACTE.
+CHAQUE ÉTAPE NOMME LES FICHIERS, LE CONTRAT (SIGNATURE, DONNÉES, COMPORTEMENT) ET LE CRITÈRE DE FIN.
+LE CODE N'Y FIGURE QUE S'IL LÈVE UNE AMBIGUÏTÉ : L'EXÉCUTANT L'ÉCRIT, LE PLAN NE LE DUPLIQUE PAS.
 ```
 
 ## Prérequis
@@ -41,8 +42,9 @@ Une tâche est la plus petite unité qui porte son propre cycle de test et que l
 rejeter seule. Intégrer dans la tâche qui en a besoin la configuration, l'échafaudage et la doc. Chaque tâche
 finit sur un résultat testable.
 
-Chaque étape est une action de 2 à 5 minutes : écrire le test qui échoue, le lancer et le voir échouer, écrire le
-code minimal, le relancer, vérifier. Méthode de test : `/kwa:tdd`.
+Chaque étape est une action courte et vérifiable : écrire le test qui échoue, le lancer et le voir échouer, écrire le
+code minimal, le relancer, vérifier. Méthode de test : `/kwa:tdd`. Une spec « approuvée » reste un constat daté : si
+une étape repose sur une décision ou une capacité de modèle antérieure, le plan la cite avec sa date.
 
 ## Fichier du plan
 

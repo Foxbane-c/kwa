@@ -907,7 +907,11 @@ def marketplace_text() -> str:
                                    {"name": "kwa-activity", "source": "./mods/kwa-activity", "category": "development",
                                     "description": "Mod de suivi : le workflow Kwa en cours dessiné brique par brique, les sous-agents qui tournent, le coût et le contexte de la session."},
                                    {"name": "suivi-agents", "source": "./mods/suivi-agents", "category": "development",
-                                    "description": "Mod de suivi (fork) : les tâches de la session barrées une fois finies, les sous-agents rangés sous leur tâche, et une ligne d'aide sous le prompt (branche, delta git, contexte, coût, quota 5 h)."}]},
+                                    "description": "Mod de suivi (fork) : les tâches de la session barrées une fois finies, les sous-agents rangés sous leur tâche, et une ligne d'aide sous le prompt (branche, delta git, contexte, coût, quota 5 h)."},
+                                   {"name": "ecom-pilote", "source": "./mods/ecom-pilote", "category": "productivity",
+                                    "description": "Mod du projet E-commerce : parcours du produit, ce qui t'attend, ce qu'on attend (devis, colis), ce que Claude fait et les portes de décision, dans la grammaire de kwa-activity. S'ouvre seulement là où vault/pilotage.json existe."},
+                                   {"name": "planification", "source": "./mods/planification", "category": "productivity",
+                                    "description": "Mod du pilotage personnel : pari principal, revenu plancher, conditions « go », échéances, et temps et part des tokens par projet (budget contre consommation réelle de la semaine). Panneau à la racine de programmeInformatique, relevé de la consommation partout."}]},
                       indent=2, ensure_ascii=False) + "\n"
 
 

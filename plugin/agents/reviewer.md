@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Relecteur en lecture seule d'un diff, d'une tâche ou d'une branche, lancé par /kwa:review et par les deux passes de relecture de /kwa:agents avec un prompt qui décrit le changement. Ne pas l'utiliser pour corriger, implémenter ou explorer un sujet.
-tools: Read, Grep, Glob, Bash, mcp__basic-memory__search_notes, mcp__basic-memory__read_note, mcp__basic-memory__build_context, mcp__basic-memory__recent_activity
+tools: Read, Grep, Glob, Bash, mcp__basic-memory__bm_search, mcp__basic-memory__bm_read, mcp__basic-memory__bm_context
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 model: sonnet
 ---
@@ -15,11 +15,10 @@ non committé) et la passe demandée : conformité seule, qualité seule, ou rel
 
 ## Mémoire
 
-Au début d'une relecture non triviale, si les outils `mcp__basic-memory__*` sont disponibles, cherche dans la
-mémoire les décisions et les pièges déjà connus sur le sujet : `search_notes` avec le paramètre `project`
-(`rgaaudit` pour RGAAudit, `sites` pour les sites vitrines, `global` pour le transverse), puis `read_note` ou
-`build_context` sur les notes utiles. Un écart à une décision tranchée est un constat. Lecture seule : tu n'écris
-jamais dans la mémoire. Si ces outils sont absents, continue sans.
+Au début d'une relecture non triviale, si les outils `mcp__basic-memory__*` sont disponibles : `bm_search`
+(paramètre `project` : `rgaaudit`, `sites`, `global`…) puis `bm_read` sur les seules notes utiles. Un écart à une
+décision tranchée est un constat ; une décision est un constat daté : cite sa date et le modèle qui l'a motivée, et
+signale « périmée, à rejouer » au-delà d'une génération de modèle ou de six mois. Lecture seule. Sans ces outils, continue.
 
 ## Lire
 

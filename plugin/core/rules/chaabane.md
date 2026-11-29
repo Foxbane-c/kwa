@@ -31,6 +31,17 @@ en cas de conflit, le fichier `AGENTS.md` ou `CLAUDE.md` du projet tranche.
 - Convoquer `secu` en plus de la relecture dès qu'un changement touche l'authentification, le paiement, les
   secrets, un endpoint public, l'exécution d'un processus ou du contenu non maîtrisé injecté dans un prompt.
 
+## Une décision datée n'est pas une loi (règle du 2026-11-29)
+
+- Toute décision, déclassement, seuil ou gel se cite avec sa date et le modèle ou l'outil qui l'a motivé. Au-delà
+  d'une génération de modèle ou de six mois, elle est « périmée, à rejouer » : une hypothèse à retester, jamais un
+  mur. « Définitif », « ferme », « clos » ne s'écrivent pas sans condition de réouverture.
+- Une critique ou un arbitrage commence par « ce qui a changé depuis » (modèles et outils d'aujourd'hui, mesures
+  faites depuis), puis seulement ce qui bloque. Optimisme par défaut sur la capacité ; prudence sur la promesse
+  publiée, qui reste une porte à sens unique.
+- Lecture et exploration : sous-agent à petit modèle, retour borné avec `fichier:ligne` ; on délègue pour le
+  parallélisme, l'isolation d'une sortie volumineuse ou un regard neuf, pas pour « faire mieux ».
+
 ## Portes à sens unique (ordre explicite de Chaabane requis)
 
 - Push sur `master` de RGAAudit, migration de base de données sur des données réelles, texte juridique ou public
