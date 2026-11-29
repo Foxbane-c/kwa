@@ -93,6 +93,8 @@ def main() -> None:
                 decide("ask", "Impossible de lire la PR pour vérifier son issue et sa preuve. Fusionner quand même ?")
             pr = json.loads(out)
             issues = [str(i["number"]) for i in pr.get("closingIssuesReferences", [])]
+            if not issues:  # GitHub ne remplit ces références que vers la branche par défaut : vers develop, lire le corps
+                issues = [m.group(0).rsplit("#", 1)[1] for m in CLOSES.finditer(pr.get("body", ""))]
             if not issues:
                 decide("deny", "Cette PR n'est liée à aucune issue (« Closes #N » dans son corps). Rattacher l'issue avant de fusionner.")
             if not flow.get("proof_required_for_merge", True):

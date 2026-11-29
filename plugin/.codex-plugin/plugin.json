@@ -1,6 +1,6 @@
 {
   "name": "kwa",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Kit de workflows agentiques pour le développement : garde-fous, skills de méthode, mémoire de session et workflow issue → PR.",
   "author": {
     "name": "nesyouyou",

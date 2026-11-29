@@ -85,6 +85,10 @@ class GitHubCircuit(unittest.TestCase):
         self.g("gh pr merge 12 --squash", "allow", pr=linked, issue="![a](https://github.com/user-attachments/assets/0000)")
         self.g("gh pr merge 12", "allow", issue="",
                pr=json.dumps({"body": "Closes #5\n## Preuve\nTest rouge puis vert : 3 passed", "comments": [], "closingIssuesReferences": [{"number": 5}]}))
+        # PR vers develop : GitHub laisse closingIssuesReferences vide, le « Closes #N » du corps fait foi
+        towards_develop = json.dumps({"body": "Closes #83\n\ncorps", "comments": [], "closingIssuesReferences": []})
+        self.g("gh pr merge 84 --squash", "deny", pr=towards_develop, issue="texte")
+        self.g("gh pr merge 84 --squash", "allow", pr=towards_develop, issue="![a](https://github.com/user-attachments/assets/0000)")
 
 
 class Write(unittest.TestCase):
