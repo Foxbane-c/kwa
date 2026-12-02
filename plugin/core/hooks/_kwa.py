@@ -134,10 +134,19 @@ def add_context(event: str, text: str) -> None:
     print(json.dumps(out, ensure_ascii=False))
 
 
+def bypasses_permissions() -> bool:
+    """Vrai quand la session tourne en mode « ignorer les permissions » (bypassPermissions) : l'utilisateur a choisi
+    de ne pas être interrogé, un « ask » d'un garde ne doit pas passer au-dessus de ce choix. Les refus restent."""
+    return str(_LAST.get("permission_mode") or "") == "bypassPermissions"
+
+
 def decide(decision: str, reason: str) -> None:
     """decision: deny | ask. Sort avec le code 0 après avoir imprimé la décision.
+    En mode bypassPermissions, « ask » ne produit rien : la commande passe, comme l'utilisateur l'a demandé.
     Les hooks de Codex ne savent pas demander une confirmation : « ask » y passerait. Si une règle de commandes de Codex
     couvre la commande, on laisse Codex demander ; sinon on refuse, en disant pourquoi."""
+    if decision == "ask" and bypasses_permissions():
+        sys.exit(0)
     if decision == "ask" and is_codex():
         if codex_covers(str((_LAST.get("tool_input") or {}).get("command") or ""), load_policy(_LAST)):
             sys.exit(0)  # Codex demandera lui-même confirmation (règle de .codex/rules/kwa.rules)
