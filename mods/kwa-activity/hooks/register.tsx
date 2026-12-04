@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Brick, Live, Step, Usage } from '../types'
+import { drop, renderBox, setVoiceToken, syncRead, unreadCount } from './box'
+import { writtenNote } from './boite'
 import { BRICKS, classify, duration, isOver, kilo, model, money, openBrick, svg } from './workflow'
 
 // Rien de ce mod n'entre dans le contexte du modèle : il lit les événements et dessine, sans réécrire ni le prompt,
@@ -15,6 +17,10 @@ const beat = atom({ plugin: 'kwa-activity', key: 'beat' } as const, 0)
 const isHidden = atom({ plugin: 'kwa-activity', key: 'isHidden' } as const, false)
 const live = atom({ plugin: 'kwa-activity', key: 'live' } as const, null)
 const touched = atom({ plugin: 'kwa-activity', key: 'touched' } as const, [])
+// la boîte aux notes (box.tsx déclare les mêmes références : le moteur lit les atomes dans le fichier qui les utilise)
+const notes = atom({ plugin: 'kwa-activity', key: 'notes' } as const, [])
+const isBoxOpen = atom({ plugin: 'kwa-activity', key: 'isBoxOpen' } as const, false)
+const voice = atom({ plugin: 'kwa-activity', key: 'voice' } as const, null)
 
 const PANE = 'kwa-progress'
 const KEEP = 200
@@ -71,6 +77,7 @@ async function refresh($: EngineInterface) {
   const u = await $.session.usage()
   const next: Usage = { usd: u.cost?.usd ?? null, tokens: u.context.tokens ?? null, window: u.context.window, percent: u.context.percent ?? null }
   await update($, usage, prev => (prev && prev.usd === next.usd && prev.tokens === next.tokens ? prev : next))
+  await syncRead($)
   // rattrapage : un agent qui ne reviendra jamais par turn.complete (distant, tué) est clos d'après la liste du moteur
   const list = await read($, steps)
   if (!list.some(s => s.kind === 'agent' && s.endedAt === null)) return
@@ -87,7 +94,8 @@ async function refresh($: EngineInterface) {
 
 const isPlaced = async ($: EngineInterface) => (await $.ui.panes()).some(p => p.id === PANE && p.isPlaced)
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  setVoiceToken(options.vwaToken)
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'kwa-activity', description: 'Afficher le Mod Kwa (workflow et coût), ou le masquer' })
     try {
@@ -156,6 +164,14 @@ export const register: Register = on => {
     return result
   }).catch(($, e, next) => next(e)) // ce mod observe seulement : une erreur ici ne doit jamais bloquer un sous-agent
 
+  // Le rapport d'un sous-agent part dans la boîte aux notes une fois remis tel quel : le dépôt ne l'attend pas.
+  on('agent.report', async ($, e, next) => {
+    const result = await next(e)
+    const agentType = e.subagentType || null
+    void drop($, { kind: 'rapport', agentId: e.agentId, agentType, statut: e.status, texte: e.text, titre: '', chemin: null })
+    return result
+  }).catch(($, e, next) => next(e)) // observer seulement : un rapport n'est jamais retenu ni modifié
+
   // Un refus d'un garde de Kwa (« Kwa — … ») devient une étape rouge du schéma.
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
@@ -167,6 +183,12 @@ export const register: Register = on => {
       const brick: Brick = name === 'guard-write' ? 'faire' : name === 'garde' ? last?.brick ?? 'faire' : 'livrer'
       await update($, steps, l => [...l, { id: id('g', now), kind: 'garde' as const, name, task: '', brick, startedAt: now, endedAt: now, isAborted: false }].slice(-KEEP))
       return r
+    }
+    // une note écrite dans un vault (Basic Memory ou fichier) part dans la boîte, avec l'agent qui l'a écrite
+    const written = r.deny || r.isError ? null : writtenNote(String((e as { tool?: string }).tool ?? ''), e as unknown as Record<string, unknown>)
+    if (written) {
+      const agentType = e.agentId ? (await read($, steps)).find(s => s.id === e.agentId)?.name ?? null : null
+      void drop($, { kind: 'note-ecrite', agentId: e.agentId ?? null, agentType, statut: 'completed', texte: written.texte, titre: written.titre, chemin: written.chemin })
     }
     // ce que l'outil a fait (un refus n'a rien fait) : la ligne « en direct », et la brique touchée par le fil principal
     const seen = r.deny ? null : classify(String((e as { tool?: string }).tool ?? ''), e as unknown as Record<string, unknown>, verify)
@@ -201,7 +223,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const list = await read($, steps)
     const u = await read($, usage)
-    const reset = () => { returned.clear(); return Promise.all([update($, steps, () => []), update($, first, () => null), update($, live, () => null), update($, touched, () => [])]) }
+    const reset = () => { returned.clear(); return Promise.all([update($, steps, () => []), update($, first, () => null), update($, live, () => null), update($, touched, () => []), update($, notes, () => [])]) }
     const t = await read($, touched)
     const act = await read($, live)
     // la dernière action, dite en une ligne : ce qu'elle a fait, par qui, il y a combien de temps
@@ -242,6 +264,7 @@ export const register: Register = on => {
               ))}
             </Box>
           )}
+          {renderBox($, e, list, await read($, notes), await read($, isBoxOpen), await read($, voice), d.width)}
           <Box key="cost" flexDirection="column" width={d.width}>
             <Text bold>{u?.usd != null ? money(u.usd) : '—'} <Text dimColor>coût de la session · {duration(now - started)}</Text></Text>
             <Text dimColor>contexte {u?.tokens != null ? `${kilo(u.tokens)} / ${kilo(u.window)} jetons` : 'inconnu'}</Text>
@@ -270,6 +293,7 @@ export const register: Register = on => {
         )}
         {agents > 0 && <Text color="claude">{SPIN[n % SPIN.length]} {agents} sous-agent{agents > 1 ? 's' : ''} en cours</Text>}
         {act && <Text wrap="truncate"><Text color="claude">◆ </Text><Text dimColor>{liveLine(now)}</Text></Text>}
+        {renderBox($, e, list, await read($, notes), await read($, isBoxOpen), await read($, voice))}
         <Text> </Text>
         {BRICKS.map(([b, label], i) => {
           const mine = list.filter(x => x.brick === b)
@@ -313,11 +337,12 @@ export const register: Register = on => {
     const label = BRICKS.find(([b]) => b === last.brick)![1]
     const running = list.filter(x => x.kind === 'agent' && x.endedAt === null).length
     const u = await read($, usage)
+    const unread = unreadCount(await read($, notes))
     return (
       <Text wrap="truncate">
         <Text color="claude">◆ </Text>
         <Text bold>{label}</Text>
-        <Text dimColor> · {last.name}{running ? ` · ${running} sous-agent${running > 1 ? 's' : ''} en cours` : ''}{u?.usd != null ? ` · ${money(u.usd)}` : ''}</Text>
+        <Text dimColor> · {last.name}{running ? ` · ${running} sous-agent${running > 1 ? 's' : ''} en cours` : ''}{u?.usd != null ? ` · ${money(u.usd)}` : ''}{unread ? ` · ${unread} note${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}</Text>
       </Text>
     )
   })

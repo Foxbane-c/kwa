@@ -15,11 +15,32 @@ export type Step = {
 export type Live = { label: string; brick: Brick | null; at: number; byAgent: boolean }
 export type Usage = { usd: number | null; tokens: number | null; window: number; percent: number | null }
 
+// La boîte aux notes : ce que les sous-agents rendent et ce qui s'écrit dans un vault, déposé dans SuiviAgents
+export type Niveau = 'decision' | 'rien' | 'info'
+export type NoteKind = 'rapport' | 'note-ecrite'
+export type Note = {
+  id: string
+  kind: NoteKind
+  // l'agent qui l'a rendue ou écrite ; null pour le fil principal
+  agentId: string | null
+  niveau: Niveau
+  ligne: string
+  titre: string
+  isRead: boolean
+  // false tant que SuiviAgents n'a pas confirmé le dépôt, ou si le dépôt a échoué (error le dit)
+  isDeposited: boolean
+  error?: string
+}
+// La lecture à voix haute en cours ou ratée : une seule à la fois
+export type Voice = { noteId: string; state: 'reading' | 'unconfigured' | 'unavailable' | 'failed'; message?: string }
+
 declare module 'claude-code' {
   interface PluginState {
     // first : la première skill Kwa de la session, qui dit le workflow ; elle survit à la troncature de steps
     'kwa-activity': { steps: Step[]; first: string | null; usage: Usage | null; frame: number; beat: number; isHidden: boolean
       // live : la dernière action ; touched : les briques où les outils du fil principal ont travaillé
-      live: Live | null; touched: Brick[] }
+      live: Live | null; touched: Brick[]
+      // notes : la boîte aux notes ; isBoxOpen : la boîte des sous-agents dépliée ; voice : la lecture en cours ou ratée
+      notes: Note[]; isBoxOpen: boolean; voice: Voice | null }
   }
 }

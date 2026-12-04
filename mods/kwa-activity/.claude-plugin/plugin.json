@@ -1,1 +1,15 @@
-{ "name": "kwa-activity", "version": "0.7.0", "description": "Mod Kwa, à droite de la conversation : le workflow détecté dessiné en vertical (briques, sous-étapes, gardes), le coût et le contexte de la session.", "types": "./types/index.d.ts" }
+{
+  "name": "kwa-activity",
+  "version": "0.8.0",
+  "description": "Mod Kwa, à droite de la conversation : le workflow détecté dessiné en vertical (briques, sous-étapes, gardes), le coût et le contexte de la session, et la boîte aux notes (rapports des sous-agents et notes écrites, à lire ou à écouter).",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "vwaToken": {
+      "type": "string",
+      "title": "Jeton VWA",
+      "description": "Jeton du serveur de voix VWA (127.0.0.1:3010) pour le bouton Écouter. Sans lui, Écouter affiche « Voix non configurée ».",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

@@ -27,7 +27,7 @@ const PANE = {
 } as const
 const BAND = {
   plugin: 'kwa-activity', component: 'AbovePrompt',
-  props: { hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 const spawn = { tool_use_id: 't1', prompt: 'Relis.', description: 'relire le diff', subagentType: 'kwa:reviewer' }
 
