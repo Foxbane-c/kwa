@@ -36,18 +36,12 @@ def has_proof(texts: str) -> bool:
     if IMAGE.search(texts):
         return True
     in_proof = in_comment = False
-
-    level = 0
     for line in texts.split("\n"):
-        m = re.match(r"^(#+) *Preuve", line)
-
-        if m:
-            in_proof, level = True, len(m.group(1))
+        if re.match(r"^#+ *Preuve", line):
+            in_proof = True
             continue
-        m = re.match(r"^(#+) ", line)
-
-        if m and len(m.group(1)) <= level:
-            in_proof = False  # un sous-titre reste dans la section Preuve
+        if re.match(r"^#+ ", line):
+            in_proof = False
         if in_proof and "<!--" in line:
             in_comment = True
         if in_proof and not in_comment and line.strip():

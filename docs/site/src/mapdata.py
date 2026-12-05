@@ -44,7 +44,7 @@ FAMILY_RULE = {
     "transmettre": "ce qui sert à la session suivante ou à une autre personne",
 }
 FAMILIES = {
-    "cadrer": ["brainstorm", "interview", "plan", "tickets", "prototype", "questionnaire", "architecture", "rephrase", "research", "domain"],
+    "cadrer": ["brainstorm", "design", "interview", "plan", "tickets", "prototype", "questionnaire", "architecture", "rephrase", "research", "domain"],
     "faire": ["init", "start-dev", "tdd", "execute", "agents", "parallel", "simple"],
     "prouver": ["debug", "verify", "review", "review-feedback", "audit", "rgaa"],
     "livrer": ["commit", "ship", "deploy", "testflight", "humanize", "conflicts"],

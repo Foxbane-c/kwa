@@ -5,6 +5,7 @@ d'explorer le code ; elle dit comment le faire. Une question simple ou une conve
 | Quand | Skill |
 |---|---|
 | Fonctionnalité ou changement non trivial, intention encore floue | /kwa-brainstorm |
+| Direction artistique, recherche de références ou comparaison de pistes d'interface | /kwa-design |
 | Mettre un plan ou une décision à l'épreuve, question par question | /kwa-interview |
 | Question de conception à trancher par un essai jetable | /kwa-prototype |
 | Décision à faire trancher par quelqu'un d'autre (client, tiers) | /kwa-questionnaire |

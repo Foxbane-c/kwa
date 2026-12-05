@@ -74,12 +74,30 @@ kwa build-plugin [--check]                  # régénère plugin/ depuis les sou
 bash tests/run-safety.sh                    # suite hors-ligne
 ```
 
+## Démarrer un projet client avec le design
+
+Créez un dossier au nom du client et ouvrez-le comme projet dans Codex ou Claude Code. Ajoutez un brief, les
+contenus disponibles et, si vous en avez, le logo, les photos et les références du client. Le plugin Kwa
+installé dans votre outil rend la skill disponible dans ce dossier, même avant la création d'un dépôt Git.
+
+Dans Codex, choisissez `kwa:design` depuis le menu `$`. Dans Claude Code, lancez `/kwa:design`. Demandez
+par exemple « Prépare deux pistes pour l'accueil de ce client à partir du brief et de galeries publiques.
+Montre les deux premiers écrans et annote les références. » Les MCP peuvent compléter la recherche.
+
+Pour ChatGPT et Claude dans le navigateur, compressez le dossier `plugin/skills/design` en gardant `design/`
+à la racine du ZIP. Importez cette archive depuis **Plugins → Skills → Create → Upload from your computer**
+dans ChatGPT si votre espace propose l'import, ou **Customize → Skills → Upload a skill** dans Claude.
+Joignez le brief et les références dans la conversation.
+
+Quand vous voulez préparer le dépôt pour le développement, lancez `git init` si le dossier n'est pas encore un
+dépôt, puis `kwa init .` depuis sa racine. Cette étape configure les règles et garde-fous du projet.
+
 ## Noyau + modules + politique
 
 | Module | Apporte |
 |---|---|
 | `core` | gardes secrets / git / suppression / écriture / politique ; règles ; `/kwa:commit`, `/kwa:ship` |
-| `craft` | méthode : `/kwa:brainstorm`, `plan`, `execute`, `agents`, `parallel`, `tdd`, `debug`, `verify`, `review`, `review-feedback` + routage des skills au démarrage de session (remplace superpowers) |
+| `craft` | méthode : `/kwa:brainstorm`, `design`, `plan`, `execute`, `agents`, `parallel`, `tdd`, `debug`, `verify`, `review`, `review-feedback` + routage des skills au démarrage de session (remplace superpowers) |
 | `memory` | journal des sessions et reprise au démarrage, notes et signaux (corrections, « retiens : », refus de garde), invitation unique en fin de session, `/kwa:learn` (docs, politique, skill de projet, mémoire agent, base de connaissance) |
 | `issue-flow` | workflow issue → worktree → preuve → PR « Closes #N » → fusion gardée ; `/kwa:start-dev`, gabarits GitHub |
 | `verify` | formatage des fichiers nouveaux ; garde Stop opt-in (`KWA_STOP_VERIFY=1`) |

@@ -64,6 +64,12 @@ La description est toujours chargée. Elle décide si la skill est choisie ; ell
 - Skill qu'on ne lance que par commande : `disable-model-invocation: true`, description courte pour l'humain.
 - Frontmatter Kwa : `name: kwa-<nom>`, `description:`, `allowed-tools:` au plus juste.
 
+Pour les nouvelles skills, viser un usage dans ChatGPT et Claude à partir du même dossier. Utiliser
+`SKILL.md`, un nom d'export qui correspond au dossier, une description de 200 caractères maximum et des
+liens relatifs vers les ressources incluses. Prévoir un parcours avec les capacités communes. Lorsqu'un
+outil propre à un hôte est indispensable, indiquer sa portée et ce que la skill peut rendre ailleurs.
+Pour un import web, vérifier que le ZIP contient le dossier de la skill à sa racine.
+
 ## 5. Éviter la dérive
 
 - **Élaguer à chaque édition** : ajouter est facile, retirer semble risqué, d'où les couches mortes. Avant

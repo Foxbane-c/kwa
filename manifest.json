@@ -162,6 +162,9 @@
         "core/skills/prototype/*": {
           "dest": ".claude/skills/kwa-prototype"
         },
+        "core/skills/design/*": {
+          "dest": ".claude/skills/kwa-design"
+        },
         "core/skills/agent-docs/*": {
           "dest": ".claude/skills/kwa-agent-docs"
         },
