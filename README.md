@@ -47,6 +47,12 @@ codex plugin marketplace add nesyouyou/kwa
 codex plugin add kwa@kwa
 ```
 
+**Mettre à jour** (mainteneurs, à chaque changement de `core/` ou d'un mod) : monter `VERSION` et
+`plugin/.claude-plugin/plugin.json`, `kwa build-plugin`, committer, puis `claude plugin marketplace update kwa` et
+`claude plugin update kwa@kwa --scope user`, et la même commande avec `--scope project` dans chaque projet qui a sa
+propre installation (une par projet et par worktree ; la portée projet prime). Relancer les sessions ouvertes. Sans
+montée de version, le cache garde l'ancien dossier et rien ne change (voir `docs/gotchas.md`).
+
 **2. Le projet, une fois par dépôt** : dans une session Claude Code ouverte dans le projet, lancez `/kwa:init`.
 La skill montre ce que Kwa détecte, simule, prépare le dépôt après votre accord, complète la politique avec vous et
 vérifie (`kwa detect`, `kwa init --dry-run`, `kwa init`, `kwa doctor` : la commande `kwa` vient avec le plugin).
