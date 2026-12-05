@@ -29,7 +29,7 @@
   existe **une installation par portée** (`user`, puis une par projet et par worktree, dans
   `~/.claude/plugins/installed_plugins.json`), chacune figée à la version du jour de sa création, la portée projet
   primant sur la portée utilisateur. Constaté : 19 entrées `kwa@kwa` de 0.2.2 à 0.3.1, RGAAudit en 0.2.2 pendant deux mois.
-- **Correctif** : monter la version, `kwa build-plugin`, committer, puis `claude plugin marketplace update kwa`,
+- **Correctif** : `kwa release` (depuis Kwa 0.3.3) fait tout sauf le commit et la relance des sessions. À la main : monter la version, `kwa build-plugin`, committer, puis `claude plugin marketplace update kwa`,
   `claude plugin update kwa@kwa --scope user` **et** `claude plugin update kwa@kwa --scope project` dans chaque projet
   utilisé ; relancer les sessions ouvertes. Pour le reconnaître : comparer `gitCommitSha` de chaque entrée
   `installed_plugins.json` au `HEAD` de la source.

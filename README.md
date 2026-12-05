@@ -47,11 +47,13 @@ codex plugin marketplace add nesyouyou/kwa
 codex plugin add kwa@kwa
 ```
 
-**Mettre à jour** (mainteneurs, à chaque changement de `core/` ou d'un mod) : monter `VERSION` et
-`plugin/.claude-plugin/plugin.json`, `kwa build-plugin`, committer, puis `claude plugin marketplace update kwa` et
-`claude plugin update kwa@kwa --scope user`, et la même commande avec `--scope project` dans chaque projet qui a sa
-propre installation (une par projet et par worktree ; la portée projet prime). Relancer les sessions ouvertes. Sans
-montée de version, le cache garde l'ancien dossier et rien ne change (voir `docs/gotchas.md`).
+**Mettre à jour** (mainteneurs, à chaque changement de `core/` ou d'un mod) : `kwa release` (ou `kwa release minor`,
+`kwa release 1.2.0`) monte `VERSION`, régénère `plugin/`, puis met à jour le plugin dans **chaque portée installée** :
+la portée utilisateur et chaque projet ou worktree qui a la sienne (la portée projet prime, et chacune reste figée à
+sa version tant qu'on ne la met pas à jour). Il reste à committer et à relancer les sessions ouvertes, qui ne
+rechargent jamais leur plugin. `kwa release --status` montre quelle version tourne où ; `--dry-run` montre le plan ;
+`--no-update` monte et régénère sans toucher au cache. Sans montée de version, le cache garde l'ancien dossier
+(voir `docs/gotchas.md`).
 
 **2. Le projet, une fois par dépôt** : dans une session Claude Code ouverte dans le projet, lancez `/kwa:init`.
 La skill montre ce que Kwa détecte, simule, prépare le dépôt après votre accord, complète la politique avec vous et
@@ -77,6 +79,7 @@ pour un usage sans plugin. Les fichiers copiés sont alors à committer, sinon l
 kwa status    <projet>                      # version, modules, dérive locale
 kwa recommend <projet>                      # skills tierces utiles pour la stack (rien n'est installé)
 kwa build-plugin [--check]                  # régénère plugin/ depuis les sources (mainteneurs)
+kwa release [patch|minor|major|X.Y.Z]       # version + plugin/ + mise à jour de chaque portée installée (mainteneurs)
 bash tests/run-safety.sh                    # suite hors-ligne
 ```
 

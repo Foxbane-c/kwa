@@ -944,6 +944,122 @@ def cmd_build_plugin(a) -> int:
     return 0
 
 
+# --- release : monter la version, régénérer plugin/, mettre à jour chaque portée installée ---------------------
+
+def bump(cur: str, part: str) -> str:
+    """`patch` / `minor` / `major` ou une version `X.Y.Z` littérale ; sinon ValueError."""
+    if re.fullmatch(r"\d+\.\d+\.\d+", part):
+        return part
+    major, minor, patch = (int(x) for x in cur.split("."))
+    if part == "patch":
+        return f"{major}.{minor}.{patch + 1}"
+    if part == "minor":
+        return f"{major}.{minor + 1}.0"
+    if part == "major":
+        return f"{major + 1}.0.0"
+    raise ValueError("version attendue : patch, minor, major ou X.Y.Z")
+
+
+def installed_plugins_path() -> Path:
+    return Path(os.environ.get("KWA_INSTALLED_PLUGINS") or Path.home() / ".claude" / "plugins" / "installed_plugins.json")
+
+
+def installed_entries() -> list[dict]:
+    """Une ligne par installation d'un plugin de la marketplace kwa : plugin, portée, dossier, version, commit."""
+    data = read_json(installed_plugins_path(), {}) or {}
+    plugins = data.get("plugins", data)
+    out = []
+    for key, entries in sorted(plugins.items()):
+        if not key.endswith(f"@{MARKETPLACE['name']}"):
+            continue
+        for e in entries if isinstance(entries, list) else [entries]:
+            out.append({"plugin": key.split("@")[0], "scope": e.get("scope", "user"), "path": e.get("projectPath", ""),
+                        "version": e.get("version", "?"), "sha": (e.get("gitCommitSha") or "")[:7]})
+    return out
+
+
+def source_versions() -> dict[str, str]:
+    """Version de chaque plugin de la marketplace dans les sources (kwa : VERSION ; un mod : son plugin.json)."""
+    out = {"kwa": version()}
+    for m in (PACK / "mods").iterdir() if (PACK / "mods").is_dir() else []:
+        meta = read_json(m / ".claude-plugin" / "plugin.json", {}) or {}
+        if meta.get("version"):
+            out[m.name] = meta["version"]
+    return out
+
+
+def release_status(entries: list[dict], src: dict[str, str]) -> str:
+    """Le relevé lisible : une ligne par installation, marquée à jour / en retard / dossier absent."""
+    lines = [f"source : {src['kwa']}" + "".join(f" · {k} {v}" for k, v in sorted(src.items()) if k != "kwa")]
+    for e in entries:
+        if e["path"] and not Path(e["path"]).is_dir():
+            state = "dossier absent"
+        else:
+            state = "à jour" if e["version"] == src.get(e["plugin"]) else "en retard"
+        where = e["path"] or "(utilisateur)"
+        lines.append(f"  {e['plugin']} {e['version']} {e['sha'] or '-':7} {e['scope']:7} {where}  {state}")
+    return "\n".join(lines)
+
+
+def release_plan(entries: list[dict]) -> list[tuple[list[str], str | None]]:
+    """Les commandes `claude plugin` à lancer : marketplace, portée utilisateur, puis chaque projet qui existe encore."""
+    name = MARKETPLACE["name"]
+    plan: list[tuple[list[str], str | None]] = [(["claude", "plugin", "marketplace", "update", name], None)]
+    seen = set()
+    for e in entries:
+        if e["plugin"] != "kwa":
+            continue
+        if e["scope"] == "user":
+            key = ("user", "")
+        elif e["path"] and Path(e["path"]).is_dir():
+            key = (e["scope"], os.path.normcase(e["path"]))
+        else:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        plan.append((["claude", "plugin", "update", f"kwa@{name}", "--scope", e["scope"]], e["path"] or None))
+    return plan
+
+
+def cmd_release(a) -> int:
+    """Monte VERSION, régénère plugin/, met à jour le plugin dans chaque portée installée (user, projets) et dit
+    ce qui reste à faire : committer, relancer les sessions. --status : le relevé seul. --dry-run : le plan seul."""
+    entries, src = installed_entries(), source_versions()
+    print(release_status(entries, src))
+    if a.status:
+        chk = subprocess.run([sys.executable, __file__, "build-plugin", "--check"], capture_output=True, encoding="utf-8")
+        print(chk.stdout.strip())
+        return 0
+    try:
+        new = bump(src["kwa"], a.version)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    plan = release_plan(entries)
+    print(f"\nVERSION {src['kwa']} → {new}, puis kwa build-plugin, puis :")
+    for cmd, cwd in plan:
+        print("  " + " ".join(cmd) + (f"   (dans {cwd})" if cwd else ""))
+    if a.dry_run:
+        return 0
+    atomic_write(PACK / "VERSION", new + "\n")
+    rc = subprocess.run([sys.executable, __file__, "build-plugin"]).returncode
+    if rc:
+        return rc
+    if not a.no_update:
+        exe = shutil.which("claude")
+        if not exe:
+            print("commande `claude` introuvable : lance les mises à jour ci-dessus à la main", file=sys.stderr)
+            return 1
+        for cmd, cwd in plan:
+            r = subprocess.run([exe, *cmd[1:]], cwd=cwd, capture_output=True, encoding="utf-8")
+            last = (r.stdout.strip() or r.stderr.strip()).splitlines()[-1:] or ["(silence)"]
+            print(("  ✔ " if r.returncode == 0 else "  ✘ ") + " ".join(cmd[2:]) + (f" ({cwd})" if cwd else "") + " : " + last[0])
+    print(f"\nReste à faire : committer VERSION et plugin/ (/kwa:commit, ex. « chore(release): {new} »), puis relancer "
+          "les sessions ouvertes : une session ne recharge jamais son plugin.")
+    return 0
+
+
 def migrate_copy(target: Path, dry: bool, legacy: bool = False) -> list[str]:
     """Retire une installation par copie : fichiers gérés inchangés supprimés, retouchés mis de côté dans
     .claude/kwa/backup/, hooks copiés débranchés (Claude Code et Codex), liens Codex retirés, caches Python effacés.
@@ -1398,6 +1514,11 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("build-plugin")
     p.add_argument("--check", action="store_true")
+    p = sub.add_parser("release", help="monter la version, régénérer plugin/, mettre à jour chaque portée installée")
+    p.add_argument("version", nargs="?", default="patch", help="patch (défaut), minor, major ou X.Y.Z")
+    p.add_argument("--status", action="store_true", help="le relevé des installations, sans rien changer")
+    p.add_argument("--dry-run", action="store_true", help="le plan, sans rien changer")
+    p.add_argument("--no-update", action="store_true", help="monter et régénérer seulement, sans toucher au cache")
     for name in ("detect", "status", "doctor", "recommend"):
         p = sub.add_parser(name)
         p.add_argument("target")
