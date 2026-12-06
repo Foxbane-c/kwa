@@ -1,7 +1,7 @@
 {
   "name": "kwa-activity",
-  "version": "0.8.0",
-  "description": "Mod Kwa, à droite de la conversation : le workflow détecté dessiné en vertical (briques, sous-étapes, gardes), le coût et le contexte de la session, et la boîte aux notes (rapports des sous-agents et notes écrites, à lire ou à écouter).",
+  "version": "0.9.0",
+  "description": "Mod Kwa, à droite de la conversation : le workflow détecté dessiné en vertical (briques, sous-étapes, gardes), le coût et le contexte de la session, la boîte aux notes (rapports des sous-agents et notes écrites, à lire ou à écouter), et la charge de la machine quand la sentinelle perf-pc la dit tendue ou saturée.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "vwaToken": {

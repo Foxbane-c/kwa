@@ -50,3 +50,26 @@
   (`.claude/hooks/pre-bash.sh`, 900 s). Le même remède vaut pour tout hook court d'un skill tiers (impeccable à 5 s).
 - **Ce que ça ne règle pas** : la saturation elle-même. Un garde à 60 s répond, mais 60 s plus tard. Fermer les
   sessions inactives, un seul serveur de dev par dépôt, `perf-pc etat` avant un lot lourd.
+
+## La saturation n'était ni mesurée ni dite aux sessions (2026-12-06, Kwa 0.3.4 → 0.3.5)
+
+- **Symptôme** : le plancher de 60 s fait répondre les gardes, mais 60 s plus tard ; chaque session découvre la
+  saturation en la subissant, et un agent lance un serveur de dev de plus sur un dépôt qui en a déjà un.
+- **Cause** : rien ne mesurait la machine en continu et rien ne remontait la mesure aux sessions. Un hook ne peut pas
+  mesurer lui-même : sous charge, c'est précisément lui qui met 26 s à démarrer.
+- **Correctif** : la mesure est sortie du hook. `perf-pc sentinelle [--boucle]` écrit `~/.kwa/charge.json` (niveau,
+  seuils, RAM, processus claude, serveurs par dépôt, navigateurs). Le hook `load-context` (`UserPromptSubmit`, module
+  `core`, 60 s) ne fait que lire ce fichier s'il a moins de deux minutes et parle seulement si c'est tendu ou saturé :
+  chiffres, serveurs en double, consigne de proposer une décision et de ne rien arrêter seul. Le mod `kwa-activity`
+  lit le même fichier à son relevé de 4 s (`$.fs.read` d'un chemin absolu sous `HOME`) et montre une ligne « ▲ ».
+  Pour tenir la mesure fraîche : `perf-pc sentinelle --boucle` dans un terminal, ou une tâche planifiée Windows
+  (`schtasks /Create /SC MINUTE /MO 1 /TN perf-pc-sentinelle /TR "powershell -NoProfile -File <tools>\perf-pc\perf-pc.ps1 sentinelle"`),
+  à créer par la personne : Kwa n'installe rien de persistant.
+- **Ce qui n'est pas faisable** : compter « N gardes trop lents » dans le mod. Un hook sauté ne laisse aucun événement
+  qu'un mod puisse écouter : le moteur des mods expose les appels d'outils, les agents, les skills et les hooks
+  classiques qui *répondent*, pas ceux que Claude Code abandonne ; l'avertissement « didn't answer in time » n'existe
+  que dans la transcription. Tant que le moteur n'émet pas cet événement, le mod montre le niveau de charge, qui est la
+  cause, et pas le compte de gardes sautés, qui est l'effet.
+- **Piège de mesure** : `horodatage` est écrit par PowerShell avec sept décimales et un décalage horaire ;
+  `datetime.fromisoformat` (Python 3.12) et `Date.parse` n'en veulent que six ou trois : les deux lecteurs tronquent
+  avant de parser. Un fichier du futur (horloge) est toléré à 5 s, pas au-delà.

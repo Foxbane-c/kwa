@@ -26,6 +26,7 @@ import _kwa  # noqa: E402, F401  règle les flux en UTF-8 avant la lecture de la
 
 HOOK_MODULE = {
     "guard-secrets": "core", "guard-git": "core", "guard-delete": "core", "guard-write": "core", "guard-policy": "core",
+    "load-context": "core",
     "skills-router": "core", "readonly-bash": "craft",  # sous plugin, le routeur porte aussi les règles communes
     "memory-context": "memory", "memory-nudge": "memory", "journal-compact": "memory", "journal-end": "memory",
     "signal-prompt": "memory", "activity-log": "memory",

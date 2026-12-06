@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Brick, Live, Step, Usage } from '../types'
+import type { Brick, ChargeLine, Live, Step, Usage } from '../types'
 import { drop, renderBox, setVoiceToken, syncRead, unreadCount } from './box'
 import { writtenNote } from './boite'
+import { chargeLine, chargePath } from './charge'
 import { BRICKS, classify, duration, isOver, kilo, model, money, openBrick, svg } from './workflow'
 
 // Rien de ce mod n'entre dans le contexte du modèle : il lit les événements et dessine, sans réécrire ni le prompt,
@@ -21,6 +22,8 @@ const touched = atom({ plugin: 'kwa-activity', key: 'touched' } as const, [])
 const notes = atom({ plugin: 'kwa-activity', key: 'notes' } as const, [])
 const isBoxOpen = atom({ plugin: 'kwa-activity', key: 'isBoxOpen' } as const, false)
 const voice = atom({ plugin: 'kwa-activity', key: 'voice' } as const, null)
+// la charge de la machine, lue dans ~/.kwa/charge.json (sentinelle perf-pc) ; null quand tout va bien ou sans mesure fraîche
+const charge = atom({ plugin: 'kwa-activity', key: 'charge' } as const, null)
 
 const PANE = 'kwa-progress'
 const KEEP = 200
@@ -72,8 +75,23 @@ async function openPane($: EngineInterface): Promise<{ isPlaced: boolean }> {
   }
 }
 
+// La sentinelle de charge écrit ~/.kwa/charge.json ; sans fichier, sans HOME ou avec une mesure périmée, rien n'est dit.
+// Le mod lit seulement : il n'arrête ni serveur ni navigateur, la décision est à la personne.
+async function readCharge($: EngineInterface) {
+  let text: string | null = null
+  try {
+    const path = chargePath((await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')))
+    if (path && (await $.fs.exists(path))) text = await $.fs.read(path)
+  } catch {
+    text = null
+  }
+  const next = chargeLine(text, await $.clock.now())
+  await update($, charge, (prev): ChargeLine | null => (prev?.ligne === next?.ligne && prev?.at === next?.at ? prev : next))
+}
+
 async function refresh($: EngineInterface) {
   if (!(await read($, isHidden)) && !(await $.ui.panes()).some(p => p.id === PANE)) await openPane($)
+  await readCharge($)
   const u = await $.session.usage()
   const next: Usage = { usd: u.cost?.usd ?? null, tokens: u.context.tokens ?? null, window: u.context.window, percent: u.context.percent ?? null }
   await update($, usage, prev => (prev && prev.usd === next.usd && prev.tokens === next.tokens ? prev : next))
@@ -226,6 +244,7 @@ export const register: Register = (on, options) => {
     const reset = () => { returned.clear(); return Promise.all([update($, steps, () => []), update($, first, () => null), update($, live, () => null), update($, touched, () => []), update($, notes, () => [])]) }
     const t = await read($, touched)
     const act = await read($, live)
+    const load = await read($, charge)
     // la dernière action, dite en une ligne : ce qu'elle a fait, par qui, il y a combien de temps
     const liveLine = (now: number) => act ? `${act.byAgent ? 'un sous-agent ' : ''}${act.label} · il y a ${duration(now - act.at)}` : null
     if (e.surface === 'desktop' || e.surface === 'mobile') {
@@ -251,6 +270,12 @@ export const register: Register = (on, options) => {
             <Text key="now" wrap="truncate">
               <Text color="claude">◆ En direct </Text>
               <Text dimColor>{liveLine(now)}</Text>
+            </Text>
+          )}
+          {load && (
+            <Text key="charge" wrap="truncate">
+              <Text color={load.niveau === 'sature' ? 'error' : 'warning'}>▲ Charge </Text>
+              <Text dimColor>{load.ligne}</Text>
             </Text>
           )}
           {running.length > 0 && (
@@ -293,6 +318,7 @@ export const register: Register = (on, options) => {
         )}
         {agents > 0 && <Text color="claude">{SPIN[n % SPIN.length]} {agents} sous-agent{agents > 1 ? 's' : ''} en cours</Text>}
         {act && <Text wrap="truncate"><Text color="claude">◆ </Text><Text dimColor>{liveLine(now)}</Text></Text>}
+        {load && <Text wrap="truncate"><Text color={load.niveau === 'sature' ? 'error' : 'warning'}>▲ </Text><Text dimColor>{load.ligne}</Text></Text>}
         {renderBox($, e, list, await read($, notes), await read($, isBoxOpen), await read($, voice))}
         <Text> </Text>
         {BRICKS.map(([b, label], i) => {
@@ -331,8 +357,19 @@ export const register: Register = (on, options) => {
   // Secours : quand le panneau ne peut pas s'afficher, une ligne au-dessus du prompt dit l'essentiel.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const list = await read($, steps)
-    if (e.props.hasSurvey || (await read($, isHidden)) || !list.length || (await isPlaced($))) return next(e)
+    if (e.props.hasSurvey || (await read($, isHidden)) || (await isPlaced($))) return next(e)
+    const load = await read($, charge)
     const { Text } = $.ui.resolve(e)
+    // sans étape Kwa, seule la charge mérite une ligne : une machine tendue concerne toute session
+    if (!list.length) {
+      if (!load) return next(e)
+      return (
+        <Text wrap="truncate">
+          <Text color={load.niveau === 'sature' ? 'error' : 'warning'}>▲ </Text>
+          <Text dimColor>{load.ligne}</Text>
+        </Text>
+      )
+    }
     const last = list[list.length - 1]!
     const label = BRICKS.find(([b]) => b === last.brick)![1]
     const running = list.filter(x => x.kind === 'agent' && x.endedAt === null).length
@@ -342,7 +379,7 @@ export const register: Register = (on, options) => {
       <Text wrap="truncate">
         <Text color="claude">◆ </Text>
         <Text bold>{label}</Text>
-        <Text dimColor> · {last.name}{running ? ` · ${running} sous-agent${running > 1 ? 's' : ''} en cours` : ''}{u?.usd != null ? ` · ${money(u.usd)}` : ''}{unread ? ` · ${unread} note${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}</Text>
+        <Text dimColor> · {last.name}{running ? ` · ${running} sous-agent${running > 1 ? 's' : ''} en cours` : ''}{u?.usd != null ? ` · ${money(u.usd)}` : ''}{unread ? ` · ${unread} note${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}{load ? ` · ▲ ${load.ligne}` : ''}</Text>
       </Text>
     )
   })

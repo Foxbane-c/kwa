@@ -19,7 +19,7 @@ HOOK_NODE = {  # fichier de hook ou de garde -> nœud de la carte
     "guard-secrets.py": "g:secrets", "guard-git.py": "g:git", "guard-delete.py": "g:delete", "guard-policy.py": "g:policy",
     "guard-github.py": "g:github", "guard-write.py": "g:write", "skills-router.py": "h:router", "memory-context.py": "h:memctx",
     "format-after-edit.py": "h:format", "verify-stop.py": "h:verify", "memory-nudge.py": "h:nudge", "signal-prompt.py": "h:signal",
-    "journal-compact.py": "h:compact", "journal-end.py": "h:end",
+    "journal-compact.py": "h:compact", "journal-end.py": "h:end", "load-context.py": "h:load",
 }
 
 DESC = {  # fichiers installés : une ligne chacun
@@ -35,6 +35,7 @@ DESC = {  # fichiers installés : une ligne chacun
     "_activity.py": "Journal d'activité : un fichier par session, plafonné et purgé, sans contenu de fichier ni de prompt.",
     "skills-router.py": "Injecte au démarrage la table « quand → skill », filtrée sur les skills installées.",
     "memory-context.py": "Reprise de session : dernière entrée du journal, état git, notes en attente.",
+    "load-context.py": "Charge de la machine (~/.kwa/charge.json de perf-pc) : chiffres et consigne quand c'est tendu ou saturé ; n'arrête rien.",
     "memory-nudge.py": "Demande le journal et invite à capitaliser, une seule fois par session.",
     "journal-compact.py": "Sauvegarde les faits de la session avant la compaction.",
     "journal-end.py": "Filet à la fermeture : écrit les faits d'une session non racontée.",

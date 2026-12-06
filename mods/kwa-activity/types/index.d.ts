@@ -31,6 +31,9 @@ export type Note = {
   isDeposited: boolean
   error?: string
 }
+// La charge de la machine d'après ~/.kwa/charge.json (sentinelle perf-pc) : niveau, ligne à montrer, instant de la mesure
+export type ChargeLevel = 'ok' | 'tendu' | 'sature'
+export type ChargeLine = { niveau: ChargeLevel; ligne: string; at: number }
 // La lecture à voix haute en cours ou ratée : une seule à la fois
 export type Voice = { noteId: string; state: 'reading' | 'unconfigured' | 'unavailable' | 'failed'; message?: string }
 
@@ -40,6 +43,8 @@ declare module 'claude-code' {
     'kwa-activity': { steps: Step[]; first: string | null; usage: Usage | null; frame: number; beat: number; isHidden: boolean
       // live : la dernière action ; touched : les briques où les outils du fil principal ont travaillé
       live: Live | null; touched: Brick[]
+      // charge : la ligne de charge de la machine (sentinelle perf-pc), null quand tout va bien
+      charge: ChargeLine | null
       // notes : la boîte aux notes ; isBoxOpen : la boîte des sous-agents dépliée ; voice : la lecture en cours ou ratée
       notes: Note[]; isBoxOpen: boolean; voice: Voice | null }
   }

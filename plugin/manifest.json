@@ -38,6 +38,10 @@
         },
         "core/skills/ship/*": {
           "dest": ".claude/skills/kwa-ship"
+        },
+        "core/hooks/load-context.py": {
+          "dest": ".claude/kwa/hooks/load-context.py",
+          "mode": "755"
         }
       },
       "hooks": {
@@ -79,6 +83,17 @@
                 "type": "command",
                 "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/kwa/hooks/guard-write.py",
                 "timeout": 10
+              }
+            ]
+          }
+        ],
+        "UserPromptSubmit": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/kwa/hooks/load-context.py",
+                "timeout": 60
               }
             ]
           }

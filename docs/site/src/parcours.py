@@ -244,7 +244,7 @@ def render(c: dict) -> str:
          """<p>Jusqu'ici, un seul événement : <code>PreToolUse</code>, avant un outil. Il en existe plus de trente. Cinq suffisent pour commencer :</p>
 <table class="pc-table"><thead><tr><th>Événement</th><th>Quand</th><th>Usage typique</th><th>Dans Kwa</th></tr></thead><tbody>
 <tr><td><code>SessionStart</code></td><td>Début, reprise, après effacement ou compaction</td><td>Réinjecter le contexte utile</td><td><code>memory-context</code></td></tr>
-<tr><td><code>UserPromptSubmit</code></td><td>Avant que l'agent traite votre message</td><td>Ajouter du contexte, repérer un signal</td><td><code>signal-prompt</code></td></tr>
+<tr><td><code>UserPromptSubmit</code></td><td>Avant que l'agent traite votre message</td><td>Ajouter du contexte, repérer un signal</td><td><code>signal-prompt</code>, <code>load-context</code></td></tr>
 <tr><td><code>PreToolUse</code></td><td>Avant un outil</td><td>Bloquer ou demander</td><td>les gardes</td></tr>
 <tr><td><code>PostToolUse</code></td><td>Après un outil réussi</td><td>Formater, lancer un contrôle rapide</td><td><code>format-after-edit</code></td></tr>
 <tr><td><code>Stop</code></td><td>Quand l'agent a fini de répondre</td><td>Refuser de s'arrêter tant que ce n'est pas vérifié</td><td><code>verify-stop</code></td></tr></tbody></table>

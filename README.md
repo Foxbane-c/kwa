@@ -122,6 +122,17 @@ Le spécifique d'un projet vit dans `.claude/kwa.policy.json` (créé une fois �
 `bash.deny/ask`, `write.deny`, `write.no_code_on_main`, `verify.commands`, `start.install`, `environments`, `mobile`,
 `hygiene`, `memory`. Exemple complet (monorepo web + API + mobile Expo) : `examples/expo-monorepo.policy.json`.
 
+### Sentinelle de charge
+
+Sous une machine saturée, un hook met des secondes à démarrer et Claude Code le saute (« didn't answer in time »).
+Kwa ne mesure pas la machine lui-même : `perf-pc sentinelle` (outil `tools/perf-pc`, Windows) écrit `~/.kwa/charge.json`
+avec RAM libre et engagée, processus `claude`, serveurs de dev par port et dépôt, navigateurs Playwright et un niveau
+`ok` / `tendu` / `sature` dont les seuils sont dans le fichier ; `--boucle` le réécrit toutes les 60 s, `perf-pc etat`
+le met aussi à jour. Le hook `load-context` (module `core`, `UserPromptSubmit`) lit ce fichier s'il a moins de deux
+minutes et, quand c'est tendu ou saturé, ajoute au contexte les chiffres, les serveurs en double pour un même dépôt et
+la consigne : proposer une décision à l'utilisateur, ne rien arrêter seul. Le mod `kwa-activity` montre la même ligne.
+Rien n'est jamais bloqué ni arrêté par Kwa ; sans fichier, sans sentinelle, le hook se tait.
+
 ## Garanties
 
 - `AGENTS.md` : seul le bloc `<!-- kwa:begin … -->` est géré, le reste est intact (testé dans `tests/test_agents_md_bytes.py` : fins de ligne CRLF, absence de retour final, espaces en fin de ligne, saut de page, BOM, accents).
