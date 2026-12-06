@@ -30,7 +30,7 @@ def hook(name, payload, root, extra=None):
     """Lance un hook comme le plugin le fait ; renvoie la décision, ou "" si le hook n'a rien dit."""
     env = {**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN, "CLAUDE_PROJECT_DIR": root, **(extra or {})}
     env.pop("KWA_RUNTIME", None)
-    p = subprocess.run([sys.executable, RUN, name], input=json.dumps({"cwd": root, **payload}), capture_output=True,
+    p = subprocess.run([sys.executable, RUN, *name.split()], input=json.dumps({"cwd": root, **payload}), capture_output=True,
                        encoding="utf-8", env=env)
     out = p.stdout.strip()
     return json.loads(out)["hookSpecificOutput"].get("permissionDecision", "context") if out else ""
@@ -54,6 +54,12 @@ class Build(unittest.TestCase):
         r = kwa("build-plugin", "--check")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_plugin_hooks_never_declare_a_timeout_under_sixty_seconds(self):
+        hooks = json.loads(read(os.path.join(PLUGIN, "hooks.claude.json")))["hooks"]
+        short = [(ev, h["command"].rsplit(" ", 1)[-1], h.get("timeout")) for ev, ms in hooks.items()
+                 for m in ms for h in m["hooks"] if h.get("timeout", 0) < 60]
+        self.assertEqual(short, [], short)
+
     def test_skills_use_plugin_names_and_tools(self):
         for d, _, fs in os.walk(os.path.join(PLUGIN, "skills")):
             for f in fs:
@@ -70,7 +76,7 @@ class Build(unittest.TestCase):
         hooks = json.loads(read(os.path.join(PLUGIN, "hooks.claude.json")))["hooks"]
         commands = [h["command"] for es in hooks.values() for e in es for h in e["hooks"]]
         self.assertTrue(all(c.startswith('python3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" ') for c in commands))
-        names = {c.rsplit(" ", 1)[1] for c in commands}
+        names = {n for c in commands for n in c.split("run.py\"")[1].split()}
         man = json.loads(read(os.path.join(PACK, "manifest.json")))["modules"]
         wanted = {re.search(r"hooks/([a-z-]+)\.py", h["command"]).group(1)
                   for m in man.values() for es in m.get("hooks", {}).values() for e in es for h in e["hooks"]}
@@ -166,6 +172,22 @@ class Gate(unittest.TestCase):
         with open(os.path.join(self.root, ".claude", "kwa", "state.json"), "w", encoding="utf-8") as f:
             f.write("{}")
         self.assertEqual(hook("guard-write", self.EDIT, self.root), "")
+
+    def test_several_guards_run_in_one_process_first_decision_wins(self):
+        policy(self.root)
+        chain = "readonly-bash guard-git guard-delete guard-policy guard-github"
+        self.assertEqual(hook(chain, {"tool_name": "Bash", "tool_input": {"command": "git status"}}, self.root), "")
+        self.assertEqual(hook(chain, {"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}}, self.root), "deny")
+        self.assertEqual(hook(chain, {"tool_name": "Bash", "tool_input": {"command": "gh pr create"}}, self.root), "deny")
+        self.assertEqual(hook(chain, {"tool_name": "Bash", "tool_input": {"command": "rm -rf src"}, "agent_type": "kwa:reviewer"}, self.root), "deny")
+
+    def test_published_bash_guards_share_one_process(self):
+        hooks = json.loads(read(os.path.join(PLUGIN, "hooks.claude.json")))["hooks"]["PreToolUse"]
+        bash = [e for e in hooks if e.get("matcher") == "Bash"]
+        self.assertEqual(len(bash), 1, bash)
+        names = bash[0]["hooks"][0]["command"].split("run.py\"")[1].split()
+        self.assertEqual(names[0], "readonly-bash")
+        self.assertTrue({"guard-git", "guard-delete", "guard-policy", "guard-github"} <= set(names), names)
 
     def test_read_only_only_for_the_reviewer(self):
         policy(self.root)

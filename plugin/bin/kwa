@@ -841,6 +841,30 @@ def extend_agent(md: str, ext: dict) -> str:
     return md[:i] + ext["section"] + "\n" + md[i:]
 
 
+# Un hook qui dépasse son délai est sauté sans vérifier l'action (« didn't answer in time »). Sous Windows chargé,
+# démarrer un Python prend plusieurs secondes (26 s mesurées le 2026-12-06) : un délai court ne protège de rien,
+# il ne fait qu'ignorer le garde. Plancher commun, un hook peut déclarer plus.
+HOOK_MIN_TIMEOUT = 60
+
+def group_bash_guards(entries: list[dict]) -> list[dict]:
+    """Les gardes PreToolUse dont le matcher est exactement « Bash » tiennent dans un seul processus
+    (`run.py a b c`, voir core/hooks/run.py) : readonly-bash d'abord (il s'écarte vite), puis dans l'ordre des modules.
+    Un garde par processus, c'était six Python par commande ; sous charge, six occasions d'être sauté."""
+    bash = [e for e in entries if e.get("matcher") == "Bash"]
+    if len(bash) < 2:
+        return entries
+    names, timeout = [], HOOK_MIN_TIMEOUT
+    for e in bash:
+        for h in e["hooks"]:
+            names.extend(h["command"].split("run.py")[-1].replace('"', "").split())
+            timeout = max(timeout, h.get("timeout", 0))
+    names.sort(key=lambda n: n != "readonly-bash")
+    merged = {"matcher": "Bash", "hooks": [{"type": "command", "timeout": timeout,
+              "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" ' + " ".join(names)}]}
+    rest = [e for e in entries if e.get("matcher") != "Bash"]
+    return [merged] + rest
+
+
 def plugin_hooks() -> dict:
     """Tous les hooks des modules, lancés par run.py qui vérifie la politique du projet et ses modules."""
     out: dict = {}
@@ -848,10 +872,12 @@ def plugin_hooks() -> dict:
         for event, entries in m.get("hooks", {}).items():
             for e in entries:
                 hooks = [{**h, "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" '
-                          + re.search(r"hooks/([a-z-]+)\.py", h["command"]).group(1)} for h in e["hooks"]]
+                          + re.search(r"hooks/([a-z-]+)\.py", h["command"]).group(1),
+                          "timeout": max(h.get("timeout", HOOK_MIN_TIMEOUT), HOOK_MIN_TIMEOUT)} for h in e["hooks"]]
                 out.setdefault(event, []).append({**({"matcher": e["matcher"]} if "matcher" in e else {}), "hooks": hooks})
     out["PreToolUse"].append({"matcher": "Bash", "hooks": [
-        {"type": "command", "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" readonly-bash', "timeout": 10}]})
+        {"type": "command", "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py" readonly-bash', "timeout": HOOK_MIN_TIMEOUT}]})
+    out["PreToolUse"] = group_bash_guards(out["PreToolUse"])
     return {"description": "Garde-fous, mémoire et routage de Kwa ; actifs seulement dans un projet qui a une "
                            "politique .claude/kwa.policy.json (kwa init)", "hooks": out}
 

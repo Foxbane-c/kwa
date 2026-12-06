@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Point d'entrée des hooks livrés par le plugin Kwa (Claude Code) et par `kwa hook` (Codex) : `run.py <hook>`.
 
+Plusieurs noms à la suite (`run.py readonly-bash guard-git guard-delete …`) s'enchaînent dans ce même processus :
+le premier qui rend une décision ou refuse l'emporte, les suivants ne tournent pas. Un seul démarrage de Python par
+commande au lieu d'un par garde : sous une machine chargée, c'est la différence entre un garde qui répond et un garde
+sauté (« didn't answer in time »).
+
 Un plugin est actif dans tous les projets de la machine. Ce lanceur ne passe la main au hook que si le projet a
 adopté Kwa (une politique `.claude/kwa.policy.json`, dans le dossier ou dans le dépôt principal pour un worktree)
 et que le module du hook y est activé (`modules` de la politique). Un projet encore installé par copie
@@ -47,11 +52,39 @@ def policy_path(root: str) -> str:
     return ""
 
 
+def wanted(name: str, payload: dict, policy: dict) -> bool:
+    """Ce garde a-t-il quelque chose à dire ici : module activé dans la politique, agent concerné."""
+    modules = policy.get("modules") if isinstance(policy, dict) else None
+    if HOOK_MODULE[name] not in (modules or DEFAULT_MODULES):
+        return False
+    if name == "readonly-bash" and payload.get("agent_type") not in REVIEWER:
+        return False
+    return True
+
+
+def run_one(name: str, raw: str) -> tuple[str, int]:
+    """Lance un garde dans ce processus ; rend ce qu'il a imprimé et son code de sortie."""
+    out = io.StringIO()
+    real_stdout, real_stdin, real_argv = sys.stdout, sys.stdin, sys.argv
+    sys.stdout, sys.stdin = out, io.StringIO(raw)
+    sys.argv = [os.path.join(HERE, f"{name}.py")]
+    code = 0
+    try:
+        runpy.run_path(sys.argv[0], run_name="__main__")
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    finally:
+        sys.stdout, sys.stdin, sys.argv = real_stdout, real_stdin, real_argv
+    return out.getvalue(), code
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in HOOK_MODULE:
-        print(f"kwa : hook inconnu {sys.argv[1:]}", file=sys.stderr)
+    names = [n for n in sys.argv[1:] if n in HOOK_MODULE]
+    unknown = [n for n in sys.argv[1:] if n not in HOOK_MODULE]
+    if unknown:
+        print(f"kwa : hook inconnu {unknown}", file=sys.stderr)
+    if not names:
         return 0
-    name = sys.argv[1]
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -69,18 +102,18 @@ def main() -> int:
             policy = json.load(f)
     except (OSError, ValueError):
         policy = {}
-    modules = policy.get("modules") if isinstance(policy, dict) else None
-    if HOOK_MODULE[name] not in (modules or DEFAULT_MODULES):
-        return 0
-    if name == "readonly-bash" and payload.get("agent_type") not in REVIEWER:
-        return 0
     os.environ["KWA_RUNTIME"] = "plugin"
     os.environ.setdefault("KWA_PROJECT_DIR", root)
     if path != os.path.join(root, ".claude", "kwa.policy.json"):
         os.environ["KWA_POLICY"] = path
-    sys.stdin = io.StringIO(raw)
-    sys.argv = [os.path.join(HERE, f"{name}.py")]
-    runpy.run_path(sys.argv[0], run_name="__main__")
+    for name in names:
+        if not wanted(name, payload, policy):
+            continue
+        printed, code = run_one(name, raw)
+        if printed.strip() or code != 0:
+            sys.stdout.write(printed)
+            sys.stdout.flush()
+            return code
     return 0
 
 

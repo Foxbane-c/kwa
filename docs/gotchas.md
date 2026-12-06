@@ -34,3 +34,19 @@
   utilisé ; relancer les sessions ouvertes. Pour le reconnaître : comparer `gitCommitSha` de chaque entrée
   `installed_plugins.json` au `HEAD` de la source.
 
+
+## « A hook of the kwa plugin didn't answer in time » : des gardes sautés sous charge (2026-12-06, Kwa 0.3.3 → 0.3.4)
+
+- **Symptôme** : l'historique d'une session se remplit d'avertissements « didn't answer in time, so it didn't check
+  this action », avec ou sans « of the kwa plugin ». Rien ne casse, mais chaque ligne est une action passée sans garde.
+- **Cause** : un hook est un processus séparé avec un délai (5 à 20 s pour les gardes de Kwa). Sous Windows, quand la
+  mémoire engagée approche du plafond (28 Go de RAM, sept sessions Claude ouvertes, deux Nuxt, Playwright, WSL),
+  démarrer un Python prend 2 à 26 s : le délai expire avant que le garde ait lu sa commande. Et un Bash sous Kwa
+  lançait six gardes en six processus, plus `activity-log` à 5 s sur chaque outil : des centaines de démarrages par
+  minute avec des sous-agents.
+- **Correctif** : plancher de 60 s sur tous les hooks du plugin (`HOOK_MIN_TIMEOUT` dans `bin/kwa`) ; les gardes
+  PreToolUse « Bash » enchaînés dans un seul processus (`run.py readonly-bash guard-git guard-delete guard-policy
+  guard-github`, le premier qui décide l'emporte). Le projet RGAAudit avait déjà fait pareil pour ses propres hooks
+  (`.claude/hooks/pre-bash.sh`, 900 s). Le même remède vaut pour tout hook court d'un skill tiers (impeccable à 5 s).
+- **Ce que ça ne règle pas** : la saturation elle-même. Un garde à 60 s répond, mais 60 s plus tard. Fermer les
+  sessions inactives, un seul serveur de dev par dépôt, `perf-pc etat` avant un lot lourd.

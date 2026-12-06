@@ -3,32 +3,22 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" readonly-bash guard-git guard-delete guard-policy guard-github"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Read|Grep",
         "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-secrets",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-git",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-delete",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-policy",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -38,7 +28,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-write",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -48,27 +38,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" activity-log",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" guard-github",
-            "timeout": 20
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" readonly-bash",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       }
@@ -80,7 +50,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" skills-router",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -89,7 +59,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" memory-context",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -98,7 +68,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" activity-log",
-            "timeout": 5
+            "timeout": 60
           }
         ]
       }
@@ -109,7 +79,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" memory-nudge",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -118,7 +88,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" activity-log",
-            "timeout": 5
+            "timeout": 60
           }
         ]
       },
@@ -138,7 +108,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" journal-compact",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       }
@@ -149,7 +119,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" journal-end",
-            "timeout": 2
+            "timeout": 60
           }
         ]
       }
@@ -160,7 +130,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" signal-prompt",
-            "timeout": 5
+            "timeout": 60
           }
         ]
       }
@@ -172,7 +142,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/core/hooks/run.py\" activity-log",
-            "timeout": 5
+            "timeout": 60
           }
         ]
       },
