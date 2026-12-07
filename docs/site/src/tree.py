@@ -35,7 +35,7 @@ DESC = {  # fichiers installés : une ligne chacun
     "_activity.py": "Journal d'activité : un fichier par session, plafonné et purgé, sans contenu de fichier ni de prompt.",
     "skills-router.py": "Injecte au démarrage la table « quand → skill », filtrée sur les skills installées.",
     "memory-context.py": "Reprise de session : dernière entrée du journal, état git, notes en attente.",
-    "load-context.py": "Charge de la machine (~/.kwa/charge.json de perf-pc) : chiffres et consigne quand c'est tendu ou saturé ; n'arrête rien.",
+    "load-context.py": "Charge de la machine (~/.kwa/charge.json de perf-pc) : dite au changement, propriétaires nommés ; n'arrête rien.",
     "memory-nudge.py": "Demande le journal et invite à capitaliser, une seule fois par session.",
     "journal-compact.py": "Sauvegarde les faits de la session avant la compaction.",
     "journal-end.py": "Filet à la fermeture : écrit les faits d'une session non racontée.",

@@ -73,3 +73,30 @@
 - **Piège de mesure** : `horodatage` est écrit par PowerShell avec sept décimales et un décalage horaire ;
   `datetime.fromisoformat` (Python 3.12) et `Date.parse` n'en veulent que six ou trois : les deux lecteurs tronquent
   avant de parser. Un fichier du futur (horloge) est toléré à 5 s, pas au-delà.
+
+## Une nuit d'orchestration sous la sentinelle (2026-12-06 → 07, Kwa 0.3.5 → 0.3.6)
+
+Quatre sessions Opus en parallèle sur RGAAudit, RAM libre tombée à 638 Mo. Ce que la sentinelle a mal fait, et pourquoi :
+
+- **`perf-pc veille` muette sous Monitor** : l'enveloppe Bash passait la sortie par `tr -d ''`, et `tr` garde tout en
+  tampon quand il écrit dans un tube ; tuée à l'expiration du moniteur, la veille ne rendait rien. PowerShell, lui,
+  écrivait ligne à ligne (mesuré : en direct, chaque ligne arrive à son heure). Correctif : une boucle `read` qui relaie
+  chaque ligne, `[Console]::Out.Flush()` après chaque alerte, et des alertes au franchissement (basse, puis rétablie)
+  au lieu d'une répétition tous les deux relevés.
+- **Un serveur compté trois fois** : chaque `node` dont la ligne de commande citait `nuxi dev` était un serveur, et son
+  dépôt était lu dans le chemin du `node_modules`, qui peut être celui d'un autre worktree ou du dépôt principal
+  (résolution de modules en remontant les dossiers). Correctif : un serveur par arbre de processus, dépôt = dossier
+  courant de la racine (lu dans le PEB du processus), mémoire de tout l'arbre. **Piège trouvé en corrigeant** : remonter
+  l'arbre tant que la ligne de commande cite `nuxi dev` atteint le shell Bash de la session (`bash -c "npx nuxi dev"`),
+  et `stop` aurait tué ce shell. On ne remonte que par `node` et par le `cmd` d'npm, et `stop` refuse d'arrêter un
+  ancêtre de perf-pc.
+- **Un arrêt annoncé deux fois, jamais vérifié** : `stop` tuait un pid et disait « arrêté ». Il tue maintenant l'arbre
+  (`taskkill /T`), attend jusqu'à 15 s que les processus soient morts et le port libre, et rend 4 sinon.
+- **Le hook répétait le même texte à chaque message de chaque session.** Il garde par session (`session_id`) ce qu'il a
+  déjà dit (`~/.kwa/charge-vu/`) et ne parle qu'au changement.
+- **Les tests de hooks d'un projet échouaient tous avec le code 1** : sous Windows, `subprocess.run(["bash", …])` lance
+  le bash de WSL (System32 passe avant le PATH). `tests/helpers.git_bash()` vise Git Bash (`GIT_BASH` pour forcer).
+  Les tests de Kwa n'appelaient pas `bash` jusqu'ici (268 tests verts le 2026-12-07) ; ceux de perf-pc en ont besoin.
+- **Python sous Windows** : `os.kill(pid, 0)` ne teste pas un processus, il le tue (`TerminateProcess`). Le hook ne
+  vérifie donc jamais un pid ; c'est perf-pc qui purge les créneaux d'une session morte.
+

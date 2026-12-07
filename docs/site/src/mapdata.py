@@ -67,7 +67,7 @@ DETAILS = {  # comment ça se comporte, par garde / hook
     "memory-nudge": "Seulement si 3 fichiers de code ou plus ont changé, ou si un signal fort a été capté. Demande l'entrée de journal et l'invitation à capitaliser, chacune seulement si elle manque. Désactivable : KWA_MEMORY_NUDGE=0.",
     "signal-prompt": "Aucun appel à un modèle, rien d'affiché : une ligne dans les notes, secrets masqués, message court seulement. Désactivable : KWA_JOURNAL=0.",
     "journal-compact": "Écrit les faits de la session avant que la compaction n'efface le contexte ; le corps déjà rédigé est conservé.",
-    "load-context": "Lit ~/.kwa/charge.json écrit par perf-pc sentinelle, seulement s'il a moins de deux minutes. Tendu ou saturé : RAM, engagement, processus claude, serveurs de dev en double, et la consigne de proposer une décision. Jamais de blocage ni d'arrêt.",
+    "load-context": "Lit ~/.kwa/charge.json écrit par perf-pc sentinelle, seulement s'il a moins de deux minutes, et ne parle qu'au changement : entrée en tension, retour à la normale, serveurs ou créneaux lourds qui changent. Nomme le worktree de chaque session et de chaque serveur, range les recommandations de la moins à la plus destructive. Jamais de blocage ni d'arrêt.",
     "journal-end": "Filet : SessionEnd ne peut rien bloquer et dispose d'1,5 s. Écrit seulement des faits git, une entrée « automatique » si la session a laissé une trace sans être racontée.",
 }
 
@@ -168,7 +168,7 @@ def build(catalog_ids: list[str], credits: dict, wf_text: dict) -> dict:
         "router": ("skills-router", "Injecte la table « quand → skill », filtrée sur les skills installées.", "SessionStart · startup, clear, compact"),
         "memctx": ("memory-context", "Reprise : la dernière session de la branche, l'état git, les notes en attente.", "SessionStart"),
         "signal": ("signal-prompt", "Range les corrections et les « retiens : » dans les notes, sans modèle.", "UserPromptSubmit · module memory"),
-        "load": ("load-context", "Charge de la machine : chiffres et consigne quand la sentinelle dit tendu ou saturé.", "UserPromptSubmit · ~/.kwa/charge.json"),
+        "load": ("load-context", "Charge de la machine : dite une fois par session et à chaque changement, propriétaires nommés.", "UserPromptSubmit · ~/.kwa/charge.json"),
         "compact": ("journal-compact", "Sauvegarde les faits de la session avant la compaction.", "PreCompact · module memory"),
         "end": ("journal-end", "Filet : écrit les faits d'une session fermée sans journal.", "SessionEnd · module memory"),
         "format": ("format-after-edit", "Formate seulement les fichiers nouveaux, signale les autres.", "PostToolUse · Edit, Write"),

@@ -125,13 +125,19 @@ Le spécifique d'un projet vit dans `.claude/kwa.policy.json` (créé une fois �
 ### Sentinelle de charge
 
 Sous une machine saturée, un hook met des secondes à démarrer et Claude Code le saute (« didn't answer in time »).
-Kwa ne mesure pas la machine lui-même : `perf-pc sentinelle` (outil `tools/perf-pc`, Windows) écrit `~/.kwa/charge.json`
-avec RAM libre et engagée, processus `claude`, serveurs de dev par port et dépôt, navigateurs Playwright et un niveau
-`ok` / `tendu` / `sature` dont les seuils sont dans le fichier ; `--boucle` le réécrit toutes les 60 s, `perf-pc etat`
-le met aussi à jour. Le hook `load-context` (module `core`, `UserPromptSubmit`) lit ce fichier s'il a moins de deux
-minutes et, quand c'est tendu ou saturé, ajoute au contexte les chiffres, les serveurs en double pour un même dépôt et
-la consigne : proposer une décision à l'utilisateur, ne rien arrêter seul. Le mod `kwa-activity` montre la même ligne.
-Rien n'est jamais bloqué ni arrêté par Kwa ; sans fichier, sans sentinelle, le hook se tait.
+Kwa ne mesure pas la machine lui-même : `perf-pc sentinelle` (outil `tools/perf-pc`, Windows, versionné ici) écrit
+`~/.kwa/charge.json` avec RAM libre et engagée, sessions Claude Code (mémoire, serveurs MCP, navigateurs), serveurs de dev
+regroupés par arbre de processus avec leur worktree et leur session, navigateurs Playwright, créneaux lourds réservés et
+un niveau `ok` / `tendu` / `sature` dont les seuils sont dans le fichier ; `--boucle` le réécrit toutes les 60 s,
+`perf-pc etat` le met aussi à jour. Le hook `load-context` (module `core`, `UserPromptSubmit`) lit ce fichier s'il a
+moins de deux minutes et ne parle qu'au changement, pour chaque session : entrée en tension, retour à la normale,
+serveurs ou créneaux qui changent. Il nomme le worktree de chaque session et de chaque serveur, marque ce qui appartient
+à la session courante et range les recommandations de la moins à la plus destructive (archiver une session terminée,
+fermer un navigateur inactif, différer ou réserver le travail lourd, arrêter un serveur qui ne sert plus). Les travaux
+lourds se coordonnent par `perf-pc reserver <profil>` / `perf-pc liberer` : un pic à la fois, des fichiers dans
+`~/.kwa/creneaux/`, un verrou système, une expiration et le pid de la session, sans démon. Le mod `kwa-activity` montre
+la même ligne. Rien n'est jamais bloqué ni arrêté par Kwa ; sans fichier, sans sentinelle, le hook se tait.
+Tests : `tests/test_load.py` (hook), `tests/test_perf_pc.py` (outil, Windows, relevés simulés).
 
 ## Garanties
 
