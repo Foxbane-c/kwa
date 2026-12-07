@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Enveloppe Bash de perf-pc.ps1 : `perf-pc etat`, `perf-pc veille`, `perf-pc serveurs`, `perf-pc stop 3010`, `perf-pc navigateurs`, `perf-pc orphelins`, `perf-pc docker`.
+set -o pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT="$(cygpath -w "$HERE/perf-pc.ps1" 2>/dev/null || echo "$HERE/perf-pc.ps1")"
+cmd="${1:-etat}"; shift || true
+args=()
+case "$cmd" in
+  stop) args+=(-Port "${1:?port manquant : perf-pc stop 3010}") ;;
+  veille) [ -n "${1:-}" ] && args+=(-RamMo "$1"); [ -n "${2:-}" ] && args+=(-Cpu "$2"); [ -n "${3:-}" ] && args+=(-Secondes "$3"); [ -n "${4:-}" ] && args+=(-Duree "$4") ;;
+  sentinelle) for a in "$@"; do case "$a" in --boucle) args+=(-Boucle) ;; *[0-9]) args+=(-Secondes "$a") ;; esac; done ;;
+esac
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "$cmd" "${args[@]}" | tr -d '\r'
