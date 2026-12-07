@@ -32,7 +32,7 @@ APP = r'"C:\Program Files\WindowsApps\Claude_18_x64\app\claude.exe"'
 
 def proc(pid, parent, nom, commande, mo, debut, cwd=""):
     return {"pid": pid, "parent": parent, "nom": nom, "commande": commande, "mo": mo,
-            "debut": f"2026-12-07T{debut}:00", "cwd": cwd}
+            "debut": debut if "T" in debut else f"2026-12-07T{debut}:00", "cwd": cwd}
 
 
 # La nuit du 2026-12-06 : un seul `nuxi dev --port 3218` vu comme trois serveurs (npx, nuxi.mjs, un enfant lancé
@@ -54,6 +54,13 @@ NUIT = [
     proc(500, 400, "node.exe", r"node C:\dev\RGAAudit\node_modules\nuxi\bin\nuxi.mjs dev --port 3317", 1800, "22:00", WT_B),
     # un orphelin dont le pid parent a été réutilisé par un processus plus jeune : ne doit pas lui être rattaché
     proc(600, 401, "node.exe", "node vite --port 5173", 300, "19:00", r"C:\dev\vieux"),
+    # un serveur dont le shell a fini : rattaché par son dossier à la session du même worktree
+    proc(700, 9999, "node.exe", r"node C:\dev\RGAAudit\node_modules\nuxi\bin\nuxi.mjs dev --port 3400", 900, "22:30", WT_B),
+    # faux ami du motif : un worktree « vite-demo », un chemin qui contient « next » puis « dev »
+    proc(800, 4, "node.exe", r"node C:\dev\vite-demo\node_modules\eslint\bin\eslint.js --next dev --port 9", 40, "21:30"),
+    # navigateurs sans parent : un Playwright abandonné depuis longtemps, un Puppeteer d'audit (jamais arrêté)
+    proc(900, 8888, "chrome.exe", r"chrome.exe --user-data-dir=C:\t\playwright_chromiumdev_profile-x --remote-debugging-pipe", 500, "2026-12-01T18:00:00"),
+    proc(901, 8887, "chrome.exe", r"chrome.exe --user-data-dir=C:\t\puppeteer_dev_profile-y --remote-debugging-pipe", 700, "2026-12-01T18:00:00"),
 ]
 
 
@@ -113,24 +120,27 @@ class Serveurs(unittest.TestCase):
         out = self.serveurs.stdout
         self.assertEqual(self.serveurs.returncode, 0, self.serveurs.stderr)
         lines = [l for l in out.splitlines() if l.startswith("port ")]
-        self.assertEqual(len(lines), 3, out)
+        self.assertEqual(len(lines), 4, out)
         l3218 = next(l for l in lines if l.startswith("port 3218"))
         self.assertIn("ui-vue-plan-rapport-admin-5cabb5", l3218)
         self.assertIn("2575 Mo", l3218)  # 70 + 2400 + 75 + 30 : tout l'arbre, sans le bash de la session
         self.assertIn("session pid 200", l3218)
         self.assertNotIn("inconnu", out)
+        self.assertNotIn("port 9 ", out, "eslint dans un worktree vite-demo n'est pas un serveur de dev")
         self.assertIn("autre-chantier-1a2b3c", next(l for l in lines if l.startswith("port 3317")))
         self.assertIn("vieux", next(l for l in lines if l.startswith("port 5173")))
+        self.assertIn("sans session", next(l for l in lines if l.startswith("port 5173")))
+        self.assertIn("session pid 400 (même dossier)", next(l for l in lines if l.startswith("port 3400")))
 
-    def test_charge_json_has_groups_sessions_and_no_false_double(self):
+    def test_charge_json_has_groups_sessions_and_only_true_doubles(self):
         c = self.charge
         ports = sorted(s["port"] for s in c["serveurs"])
-        self.assertEqual(ports, ["3218", "3317", "5173"])
+        self.assertEqual(ports, ["3218", "3317", "3400", "5173"])
         s = next(s for s in c["serveurs"] if s["port"] == "3218")
         self.assertEqual(sorted(s["pids"]), [301, 302, 303, 304])
         self.assertEqual(s["depot"], WT_A)
         self.assertEqual(s["session"], WT_A)
-        self.assertEqual(c["serveurs_en_double"], [])
+        self.assertEqual(c["serveurs_en_double"], [{"depot": WT_B, "ports": ["3317", "3400"]}])  # un vrai doublon
         self.assertEqual(c["claude"]["sessions"], 2)
         self.assertEqual(c["claude"]["processus"], 3)
         first = next(x for x in c["sessions"] if x["pid"] == 200)
@@ -167,6 +177,26 @@ def alive(pid):
     out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, encoding="utf-8",
                          errors="replace").stdout
     return str(pid) in out
+
+
+@windows_only
+class Garde(unittest.TestCase):
+    def test_half_simulations_are_refused(self):
+        env, _ = snapshot(NUIT)
+        del env["PERF_PC_KWA"]
+        r = ps("sentinelle", env=env)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("vrai ~/.kwa", r.stdout)
+        r = ps("stop", "3999", env={"PERF_PC_PORTS": "{}"})
+        self.assertEqual(r.returncode, 2, r.stdout)
+
+    def test_orphans_only_old_playwright_never_puppeteer(self):
+        env, _ = snapshot(NUIT)
+        r = ps("orphelins", env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("pid 900", r.stdout)
+        self.assertNotIn("pid 901", r.stdout)
+        self.assertNotIn("pid 203", r.stdout)
 
 
 @windows_only
@@ -221,6 +251,11 @@ class Creneaux(unittest.TestCase):
         low = ps("reserver", "recette", env={**env, "PERF_PC_QUI": WT_B, "PERF_PC_RAM": "2000,28331,60,76.9,10"})
         self.assertEqual(low.returncode, 3, low.stdout)
         self.assertIn("RAM libre", low.stdout)
+        other = ps("reserver", "e2e", env={**env, "PERF_PC_QUI": WT_B, "PERF_PC_RAM": "9000,28331,40,76.9,10"})
+        self.assertEqual(other.returncode, 0, other.stdout)
+        steal = ps("liberer", "autre-chantier-1a2b3c", env={**env, "PERF_PC_QUI": WT_A})
+        self.assertEqual(steal.returncode, 3, steal.stdout)
+        self.assertIn("autre session", steal.stdout)
         bad = ps("reserver", "inconnu", env=env)
         self.assertEqual(bad.returncode, 2, bad.stdout)
 

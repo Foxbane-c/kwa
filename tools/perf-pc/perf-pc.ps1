@@ -59,6 +59,11 @@ $Kwa         = if ($env:PERF_PC_KWA) { $env:PERF_PC_KWA } else { Join-Path $HOME
 $ChargeJson  = Join-Path $Kwa 'charge.json'
 $DossierCreneaux = Join-Path $Kwa 'creneaux'
 $Simulation  = [bool]$env:PERF_PC_PROCESSUS
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+# Une simulation à moitié agirait sur le réel : processus simulés mais vrai ~/.kwa (charge.json, créneaux écrasés), ou
+# vrais processus avec une fausse table de ports. Les deux sont refusés.
+if ($Simulation -and -not $env:PERF_PC_KWA) { [Console]::Out.WriteLine('PERF_PC_PROCESSUS sans PERF_PC_KWA : refusé, la simulation écrirait dans le vrai ~/.kwa'); exit 2 }
+if (-not $Simulation -and ($env:PERF_PC_PORTS -or $env:PERF_PC_RAM -or $env:PERF_PC_QUI)) { [Console]::Out.WriteLine('PERF_PC_PORTS, PERF_PC_RAM ou PERF_PC_QUI sans PERF_PC_PROCESSUS : refusé, relevés simulés et processus réels mêlés'); exit 2 }
 
 # Profils de créneau lourd : mémoire de pointe et durée. Estimés le 2026-12-07 d'après la nuit du 06 (serveur Nuxt de
 # dev 2,2 à 2,9 Go, navigateur Playwright 0,2 à 1,7 Go, audit Puppeteer de 50 min) ; à étalonner, pas une mesure.
@@ -74,7 +79,9 @@ $DureeMaxMinutes = 120
 
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-$DevMotif = 'nuxt(\.mjs)?\b.*\bdev\b|\bvite\b|next\b.*\bdev\b|nuxi\b.*\bdev\b'
+# Le binaire suivi de sa sous-commande, pas un mot n'importe où : un worktree « vite-demo » ou un chemin « next…dev »
+# ne font pas d'un eslint ou d'un MCP un serveur de dev.
+$DevMotif = '(?:^|[\\/\s"])(?:nuxi|nuxt|next)(?:\.mjs|\.cmd)?"?\s+dev\b|(?:^|[\\/\s"])vite(?:\.js|\.cmd)?"?(?:\s+(?:dev|serve)\b|\s+--port\b|\s*$)'
 
 # Une ligne envoyée tout de suite : un lecteur qui suit la sortie ligne à ligne (outil Monitor) la reçoit sans attendre.
 function Dire([string]$Texte) { [Console]::Out.WriteLine($Texte); [Console]::Out.Flush() }
@@ -235,14 +242,15 @@ function Get-Serveurs {
     while ($a -and $a.Nom -match '^(node|cmd)(\.exe)?$' -and (& $estDev $a)) { $r = $a; $a = Get-Parent $a }
     $racines[$r.Pid] = $r
   }
-  $ports = $null
+  $Script:Ports = $null
   $Script:Serveurs = @($racines.Values | Sort-Object Pid | ForEach-Object {
       $r = $_
       $membres = @($r) + @(Get-Descendants $r.Pid)
       $port = ''
       foreach ($m in $membres) { if ($m.Commande -match '(?:--port[= ]|\s-p\s+)(\d+)') { $port = $Matches[1]; break } }
       if (-not $port) {
-        if ($null -eq $ports) { $ports = Get-PortsEcoute }
+        if ($null -eq $Script:Ports) { $Script:Ports = Get-PortsEcoute }
+        $ports = $Script:Ports
         $ids = @($membres | ForEach-Object { $_.Pid })
         $port = [string](@($ports.Keys | Where-Object { $ids -contains $ports[$_] -and ($_ -lt 24678 -or $_ -gt 24690) } | Sort-Object) | Select-Object -First 1)
         if (-not $port) { $port = '?' }
@@ -340,7 +348,9 @@ function Get-Navigateurs {
         Etat    = if (Get-Parent $main) { 'vivant' } else { 'ORPHELIN' }
         Mo      = [math]::Round(($famille | Measure-Object Mo -Sum).Sum)
         Depuis  = $main.Debut.ToString('HH:mm')
-        Pilote  = if ($main.Commande -match 'ms-playwright|--remote-debugging-pipe|--enable-automation') { 'playwright' } else { 'utilisateur' }
+        Pilote  = if ($main.Commande -match 'ms-playwright|playwright_chromiumdev_profile|playwright-mcp') { 'playwright' }
+                  elseif ($main.Commande -match 'puppeteer|--remote-debugging-pipe|--enable-automation') { 'automate' } else { 'utilisateur' }
+        AgeMin  = [math]::Floor(((Get-Date) - $main.Debut).TotalMinutes)
       }
     }
 }
@@ -370,8 +380,13 @@ function Get-Creneaux {
       try { $c = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName | ConvertFrom-Json } catch { }
       $expire = $null
       if ($c) { try { $expire = [DateTimeOffset]::Parse([string]$c.expire) } catch { } }
-      $mort = $c -and [int]$c.pid -gt 0 -and -not $Simulation -and -not (Get-Process -Id ([int]$c.pid) -ErrorAction SilentlyContinue)
-      if (-not $c -or -not $expire -or $expire -le $maintenant -or $mort) {
+      if (-not $c -or -not $expire) { return }  # illisible (peut-être en cours d'écriture) : ignoré, jamais supprimé
+      $mort = $false
+      if ([int]$c.pid -gt 0 -and -not $Simulation) {
+        $p = Get-Process -Id ([int]$c.pid) -ErrorAction SilentlyContinue
+        $mort = (-not $p) -or ($c.pid_debut -and $p.StartTime.ToString('o') -ne [string]$c.pid_debut)  # pid réutilisé
+      }
+      if ($expire -le $maintenant -or $mort) {
         Remove-Item -LiteralPath $f.FullName -Force
       } else {
         $c | Add-Member -NotePropertyName Fichier -NotePropertyValue $f.FullName -PassThru |
@@ -394,6 +409,10 @@ function Invoke-AvecVerrou([scriptblock]$Bloc) {
   } finally { if ($pris) { $m.ReleaseMutex() }; $m.Dispose() }
 }
 
+# Une réservation appartient à une session (son pid) ; hors session, au dossier. Deux sessions d'un même worktree
+# ne se confondent donc pas.
+function Get-Cle($Qui, [int]$SessionPid) { if ($SessionPid -gt 0) { "pid:$SessionPid" } else { "qui:$(([string]$Qui).ToLowerInvariant())" } }
+
 function Invoke-Reserver {
   if (-not $Profils.Contains($Profil)) {
     "profil inconnu : « $Profil ». Profils : " + (($Profils.Keys | ForEach-Object { "$_ ($($Profils[$_].mo) Mo, $($Profils[$_].minutes) min)" }) -join ', ')
@@ -404,26 +423,37 @@ function Invoke-Reserver {
   $qui = Get-Qui
   $sessionPid = Get-SessionAppelante
   Invoke-AvecVerrou {
-    $autres = @(Get-Creneaux | Where-Object { $_.qui -ne $qui })
+    $moi = Get-Cle $qui $sessionPid
+    $tous = @(Get-Creneaux)
+    $autres = @($tous | Where-Object { (Get-Cle $_.qui ([int]$_.pid)) -ne $moi })
+    $renouvellement = @($tous | Where-Object { (Get-Cle $_.qui ([int]$_.pid)) -eq $moi }).Count -gt 0
     if ($autres.Count) {
       'refusé : un travail lourd est déjà réservé — ' + (($autres | ForEach-Object { Format-Creneau $_ }) -join ' ; ')
       'attendre sa fin (perf-pc creneaux) ou différer ; ne jamais supprimer la réservation d''une autre session.'
       return 3
     }
     $m = Get-Memoire
-    if ($m.LibreMo -lt $pr.mo + $MargeMo) {
+    # un renouvellement ne recompte pas la marge : son propre travail est déjà dans la RAM consommée
+    if (-not $renouvellement -and $m.LibreMo -lt $pr.mo + $MargeMo) {
       "refusé : RAM libre $($m.LibreMo) Mo, il faut $($pr.mo) Mo pour « $Profil » plus $MargeMo Mo de marge."
       'libérer d''abord (perf-pc etat : session terminée à archiver, navigateur inactif, serveur qui ne sert plus) ou différer.'
       return 3
     }
-    New-Item -ItemType Directory -Force $DossierCreneaux | Out-Null
     $id = ((Get-Nom $qui) -replace '[^A-Za-z0-9._-]', '_'); if (-not $id) { $id = 'inconnu' }
+    if ($sessionPid -gt 0) { $id += "-$sessionPid" }
+    $pidDebut = if ($sessionPid -gt 0) { (Get-Process -Id $sessionPid).StartTime.ToString('o') } else { '' }
     $debut = [DateTimeOffset]::Now
     $c = [ordered]@{ id = $id; qui = $qui; profil = $Profil; quoi = if ($Quoi) { $Quoi } else { $pr.quoi }; mo = $pr.mo
-      pid = $sessionPid; debut = $debut.ToString('o'); expire = $debut.AddMinutes($duree).ToString('o') }
+      pid = $sessionPid; pid_debut = $pidDebut; debut = $debut.ToString('o'); expire = $debut.AddMinutes($duree).ToString('o') }
     $fichier = Join-Path $DossierCreneaux "$id.json"
-    [IO.File]::WriteAllText("$fichier.tmp", ($c | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
-    Move-Item -Force "$fichier.tmp" $fichier
+    try {
+      New-Item -ItemType Directory -Force $DossierCreneaux -ErrorAction Stop | Out-Null
+      [IO.File]::WriteAllText("$fichier.tmp", ($c | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+      Move-Item -Force "$fichier.tmp" $fichier -ErrorAction Stop
+    } catch {
+      "ÉCHEC : réservation non écrite ($($_.Exception.Message)) ; ne pas lancer le travail lourd comme s'il était réservé."
+      return 6
+    }
     "réservé : $($c.quoi) ($($c.mo) Mo) pour $id jusqu'à $($debut.AddMinutes($duree).LocalDateTime.ToString('HH:mm')) ; libérer à la fin : perf-pc liberer"
     return 0
   }
@@ -431,7 +461,14 @@ function Invoke-Reserver {
 
 function Invoke-Liberer {
   $qui = Get-Qui
-  $cibles = @(Get-Creneaux | Where-Object { if ($Id) { $_.id -eq $Id } else { $_.qui -eq $qui } })
+  $moi = Get-Cle $qui (Get-SessionAppelante)
+  $tous = @(Get-Creneaux)
+  $miennes = @($tous | Where-Object { (Get-Cle $_.qui ([int]$_.pid)) -eq $moi })
+  if ($Id -and -not @($miennes | Where-Object { $_.id -eq $Id }).Count -and @($tous | Where-Object { $_.id -eq $Id }).Count) {
+    "refusé : la réservation $Id appartient à une autre session ; elle expire seule ou meurt avec sa session."
+    return 3
+  }
+  $cibles = @($miennes | Where-Object { -not $Id -or $_.id -eq $Id })
   if ($cibles.Count -eq 0) { "aucune réservation à libérer pour $(if ($Id) { $Id } else { Get-Nom $qui })"; return 0 }
   $cibles | ForEach-Object { Remove-Item -LiteralPath $_.Fichier -Force; "libéré : $(Format-Creneau $_)" }
   0
@@ -511,7 +548,6 @@ function Invoke-Stop {
   if ($siens.Count) { "refusé : l'arbre du port $Port contient un ancêtre de perf-pc (pids $($siens -join ', ')) ; l'arrêter tuerait l'appelant"; return 4 }
   if ($Simulation) { "simulation : arrêterait le port $Port, pids $($pids -join ', ')"; return 0 }
   foreach ($c in $cibles) { & taskkill.exe /T /F /PID $c.Pid 2>&1 | Out-Null }
-  foreach ($i in $pids) { Stop-Process -Id $i -Force -ErrorAction SilentlyContinue }
   $limite = (Get-Date).AddSeconds(15)
   do {
     $vivants = @($pids | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
@@ -695,8 +731,10 @@ switch ($Commande) {
     if ($n.Count -eq 0) { 'aucun navigateur' } else { $n | ForEach-Object { 'pid {0,-6} parent {1,-6} {2,-8} {3,-11} {4,5} Mo  depuis {5}' -f $_.Pid, $_.Parent, $_.Etat, $_.Pilote, $_.Mo, $_.Depuis } }
   }
   'orphelins' {
-    $o = @(Get-Navigateurs | Where-Object { $_.Etat -eq 'ORPHELIN' -and $_.Pilote -eq 'playwright' })
-    if ($o.Count -eq 0) { 'aucun navigateur orphelin' }
+    # parent mort ne prouve pas l'abandon : on n'arrête qu'un navigateur reconnu comme Playwright (jamais Puppeteer ni
+    # celui de l'utilisateur) et orphelin depuis au moins 10 minutes
+    $o = @(Get-Navigateurs | Where-Object { $_.Etat -eq 'ORPHELIN' -and $_.Pilote -eq 'playwright' -and $_.AgeMin -ge 10 })
+    if ($o.Count -eq 0) { 'aucun navigateur Playwright orphelin depuis plus de 10 minutes' }
     elseif ($Simulation) { $o | ForEach-Object { "simulation : arrêterait le navigateur orphelin pid $($_.Pid)" } }
     else { $o | ForEach-Object { & taskkill.exe /T /F /PID $_.Pid 2>&1 | Out-Null; "arrêté : navigateur orphelin pid $($_.Pid), $($_.Mo) Mo" } }
   }

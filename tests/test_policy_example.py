@@ -24,6 +24,7 @@ class Bash(unittest.TestCase):
                     "PROD_RESET_TOKEN=abc curl https://api/reprise/prod-reset",
                     "git push origin main -f", "git push --force origin feat/x",
                     "git push --force-with-lease origin feat/x", "git push origin +main:main",
+                    "git push -uf origin feat/x", "git push origin +feat/x", "git push --force=yes origin feat/x",
                     "docker push registry.example.org/myapp-prod/api:abc",
                     "curl -X DELETE https://app.example.org/api/users/1"]:
             with self.subTest(cmd=cmd):
@@ -42,6 +43,9 @@ class Bash(unittest.TestCase):
         for cmd in ["grep -rn PROD_RESET_TOKEN docs/", "grep -rn myapp-prod docs/", "pnpm db:migrate",
                     "pnpm --filter @myapp/api test", "gh workflow run deploy.yml -f target=recette",
                     "curl -fsS https://app.example.org/health", "git push -u origin feat/claude-setup",
+                    # une lettre f dans un nom de branche n'est pas l'option -f (constaté le 2026-12-06)
+                    "git push origin fix/132-seuil-conformite", "git push -u origin hotfix/refonte-filtres",
+                    "git push origin feat/x-f",
                     "npx eas-cli build --platform ios --profile preview"]:
             with self.subTest(cmd=cmd):
                 self.check(cmd, "allow")

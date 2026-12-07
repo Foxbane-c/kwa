@@ -79,8 +79,14 @@ def read_slots(folder: str, now: datetime | None = None) -> list[dict]:
     return slots
 
 
+def _short(text, limit: int = 80) -> str:
+    """Un texte libre venu d'une autre session (quoi, dossier) : une ligne, borné, avant d'entrer dans un contexte."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def _base(path) -> str:
-    return os.path.basename(str(path or "").rstrip("\\/"))
+    return _short(os.path.basename(str(path or "").rstrip("\\/")), 60)
 
 
 def _norm(path) -> str:
@@ -150,7 +156,7 @@ def render(charge: dict, here: list[str] | None = None, slots: list[dict] | None
             f"{_base(d.get('depot'))} (ports {', '.join(str(p) for p in d.get('ports', []))})" for d in doubles) + ".")
     if slots:
         parts.append("Créneau lourd réservé : " + " ; ".join(
-            f"{s.get('quoi', '?')} par {_base(s.get('qui'))}"
+            f"{_short(s.get('quoi', '?'))} par {_base(s.get('qui'))}"
             + (" (cette session)" if _mine(s.get("qui"), here) else "")
             + f" jusqu'à {s['_fin'].astimezone().strftime('%H:%M')}" for s in slots) + ".")
     if level in LEVELS:

@@ -42,7 +42,7 @@
         "id": "force-push",
         "reason": "Force-push interdit : main est la branche de production et déclenche un déploiement.",
         "all": [
-          "git +push\\b.*(--force(-with-lease|-if-includes)?( |=|$)|-f( |$)|-[a-zA-Z]*f[a-zA-Z]*( |$)| \\+[^ ]+:)"
+          "git +push\\b.* (--force(-with-lease|-if-includes)?( |=|$)|-[a-zA-Z]*f[a-zA-Z]*( |$)|\\+[^ ]+)"
         ]
       },
       {
