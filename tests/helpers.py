@@ -27,6 +27,21 @@ def _symlinks_available() -> bool:
 SYMLINKS = _symlinks_available()
 
 
+def git_bash() -> str | None:
+    """Le bash de Git, jamais celui de WSL. Sous Windows, CreateProcess cherche dans System32 avant le PATH : un
+    subprocess.run(["bash", …]) lance le bash de WSL, qui ne voit pas Git Bash, et tout échoue avec le code 1.
+    GIT_BASH impose un chemin ; sinon on le déduit de l'emplacement de git. Hors Windows, le bash du PATH."""
+    if os.name != "nt":
+        return shutil.which("bash")
+    candidates = [os.environ.get("GIT_BASH")]
+    git = shutil.which("git")
+    if git:
+        top = os.path.dirname(os.path.dirname(git))  # <Git>/cmd/git.exe → <Git>
+        candidates += [os.path.join(top, "usr", "bin", "bash.exe"), os.path.join(top, "bin", "bash.exe")]
+    candidates += [r"C:\Program Files\Git\usr\bin\bash.exe", r"C:\Program Files\Git\bin\bash.exe"]
+    return next((c for c in candidates if c and os.path.isfile(c)), None)
+
+
 def fake_command(folder: str, name: str, script: str) -> str:
     """Un faux exécutable pour les tests (script sh). Sous Windows, un fichier sans extension ne se lance pas : un
     .cmd à côté le confie au sh de Git. Renvoie le chemin à appeler (le dossier mis dans PATH suffit aussi)."""

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Enveloppe Bash de perf-pc.ps1 : `perf-pc etat`, `perf-pc veille`, `perf-pc serveurs`, `perf-pc stop 3010`, `perf-pc navigateurs`, `perf-pc orphelins`, `perf-pc docker`.
+# Enveloppe Bash de perf-pc.ps1 : `perf-pc etat`, `perf-pc serveurs`, `perf-pc stop 3010`, `perf-pc sessions`,
+# `perf-pc reserver audit [minutes] [quoi]`, `perf-pc liberer [id]`, `perf-pc creneaux`, `perf-pc worktrees [racine]`,
+# `perf-pc veille …`, `perf-pc docker`, `perf-pc navigateurs`, `perf-pc orphelins`, `perf-pc sentinelle [--boucle]`.
+# Chaque ligne est relayée dès qu'elle arrive (une boucle `read`, pas `tr`, qui garde tout en tampon dans un tube
+# jusqu'à la fin du programme : la veille armée sous l'outil Monitor ne remontait rien) ; le code de sortie de
+# PowerShell est rendu tel quel.
 set -o pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="$(cygpath -w "$HERE/perf-pc.ps1" 2>/dev/null || echo "$HERE/perf-pc.ps1")"
@@ -9,5 +14,13 @@ case "$cmd" in
   stop) args+=(-Port "${1:?port manquant : perf-pc stop 3010}") ;;
   veille) [ -n "${1:-}" ] && args+=(-RamMo "$1"); [ -n "${2:-}" ] && args+=(-Cpu "$2"); [ -n "${3:-}" ] && args+=(-Secondes "$3"); [ -n "${4:-}" ] && args+=(-Duree "$4") ;;
   sentinelle) for a in "$@"; do case "$a" in --boucle) args+=(-Boucle) ;; *[0-9]) args+=(-Secondes "$a") ;; esac; done ;;
+  reserver)
+    args+=(-Profil "${1:?profil manquant : perf-pc reserver audit|recette|e2e|build|tests [minutes] [quoi]}"); shift
+    if [[ "${1:-}" =~ ^[0-9]+$ ]]; then args+=(-Minutes "$1"); shift; fi
+    [ $# -gt 0 ] && args+=(-Quoi "$*") ;;
+  liberer) [ -n "${1:-}" ] && args+=(-Id "$1") ;;
+  worktrees) [ -n "${1:-}" ] && args+=(-Racine "$(cygpath -w "$1" 2>/dev/null || echo "$1")") ;;
 esac
-exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "$cmd" "${args[@]}" | tr -d '\r'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "$cmd" "${args[@]}" |
+  while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "${line%$'\r'}"; done
+exit "${PIPESTATUS[0]}"
